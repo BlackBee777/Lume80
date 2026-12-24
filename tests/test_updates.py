@@ -1,11 +1,13 @@
 """Обновления: ответ GitHub и установка из учебного репозитория."""
 
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from xml.etree import ElementTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -54,6 +56,58 @@ class Files(unittest.TestCase):
             self.assertTrue(0 < len(shown) < 700, "в окне программы текст обрежется")
             self.assertNotIn("Install", shown)
         self.assertNotRegex(release.notes_en, "[А-Яа-я]")
+
+
+class Store(unittest.TestCase):
+    """Описание для магазинов приложений."""
+
+    root = Path(__file__).resolve().parent.parent
+
+    def setUp(self):
+        self.path = self.root / "packaging/io.github.blackbee777.Lume80.metainfo.xml"
+        if not self.path.exists():
+            self.skipTest("установленная копия")
+        self.tree = ElementTree.parse(self.path).getroot()
+
+    def test_belongs_to_the_menu_entry(self):
+        self.assertEqual(self.tree.findtext("launchable"), "lume80.desktop")
+        self.assertTrue((self.root / "packaging/lume80.desktop").exists())
+        self.assertEqual(self.path.name, self.tree.findtext("id") + ".metainfo.xml")
+
+    def test_releases_match_the_version_and_the_notes(self):
+        listed = [r.get("version") for r in self.tree.find("releases")]
+        self.assertEqual(listed[0], VERSION)
+        self.assertEqual(listed, sorted(listed, key=number, reverse=True))
+        self.assertEqual(set(listed), {p.stem for p in (self.root / "docs/releases").glob("*.md")})
+        for release in self.tree.find("releases"):
+            self.assertRegex(release.get("date"), r"^\d{4}-\d\d-\d\d$")
+            self.assertTrue(release.findtext("url").endswith("/v" + release.get("version")))
+
+    def test_pictures_exist_and_are_pinned_to_this_release(self):
+        start = f"https://raw.githubusercontent.com/BlackBee777/Lume80/v{VERSION}/"
+        images = self.tree.findall("screenshots/screenshot/image")
+        self.assertEqual(len(images), 6)
+        for image in images:
+            self.assertTrue(image.text.startswith(start), image.text)
+            picture = self.root / image.text[len(start):]
+            head = picture.read_bytes()[:24]
+            self.assertEqual(head[:8], b"\x89PNG\r\n\x1a\n")
+            size = tuple(int.from_bytes(head[i : i + 4], "big") for i in (16, 20))
+            self.assertEqual(size, (int(image.get("width")), int(image.get("height"))), picture.name)
+
+    def test_everything_is_said_in_both_languages(self):
+        lang = "{http://www.w3.org/XML/1998/namespace}lang"
+        for parent in self.tree.iter():
+            for tag in ("p", "li", "caption", "summary", "image"):
+                found = parent.findall(tag)
+                self.assertEqual(len([e for e in found if e.get(lang) == "ru"]), len([e for e in found if e.get(lang) is None]), (parent.tag, tag))
+
+    def test_official_validator_agrees(self):
+        tool = shutil.which("appstreamcli")
+        if not tool:
+            self.skipTest("нет appstreamcli")
+        done = subprocess.run([tool, "validate", "--no-net", str(self.path)], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
 
 class Install(unittest.TestCase):

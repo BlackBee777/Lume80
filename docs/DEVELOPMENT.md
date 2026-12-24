@@ -67,6 +67,7 @@ Lume80 draws them itself on a virtual KWin screen, so just run the script again 
 
 1. Raise `VERSION` in `lume80/__init__.py` and `pkgver` in `packaging/PKGBUILD`.
 2. Write `docs/releases/X.Y.Z.md`: Russian first, English after a `---` line. Lume80 shows the Russian part in its update window.
-3. Push the tag `vX.Y.Z`. GitHub Actions builds the packages, checks them on clean systems and publishes the release.
+3. Add the release to `packaging/io.github.blackbee777.Lume80.metainfo.xml` and change the tag in the screenshot addresses. App stores read this file; the tests compare it with the version.
+4. Push the tag `vX.Y.Z`. GitHub Actions builds the packages, checks them on clean systems and publishes the release.
 
 To build a package yourself: `packaging/build.sh rpm`, `deb` or `arch`.

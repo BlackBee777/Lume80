@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Описание для магазинов приложений. При выпуске: новая запись в releases и метка в адресах снимков,
+     тесты сверяют их с VERSION. -->
+<component type="desktop-application">
+  <id>io.github.blackbee777.Lume80</id>
+  <launchable type="desktop-id">lume80.desktop</launchable>
+  <provides>
+    <id>lume80.desktop</id>
+    <binary>lume80</binary>
+    <modalias>usb:v19F5pA011d*</modalias>
+  </provides>
+
+  <name>Lume80</name>
+  <summary>Live RGB lighting for the NuPhy WH80 keyboard</summary>
+  <summary xml:lang="ru">Живая подсветка клавиатуры NuPhy WH80</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only AND MIT</project_license>
+  <developer id="io.github.blackbee777">
+    <name>BlackBee777</name>
+  </developer>
+
+  <description>
+    <p>Lume80 draws the light of your NuPhy WH80 on the computer and sends it to the keys 60 times per second. So the keyboard can show what built-in effects can't: the spectrum of your music, the load of every CPU thread, or ripples from your typing.</p>
+    <p xml:lang="ru">Lume80 рисует свет для NuPhy WH80 на компьютере и отправляет его на клавиши 60 раз в секунду. Поэтому клавиатура показывает то, чего нет во встроенных эффектах: спектр музыки, загрузку каждого потока процессора, волны от нажатий.</p>
+    <ul>
+      <li>Eight backgrounds: flow, rain, snow, fire, music, CPU load, a still gradient and your own colour for every key</li>
+      <li xml:lang="ru">Восемь фонов: течение, дождь, снег, огонь, музыка, загрузка процессора, ровный переход и свой цвет для каждой клавиши</li>
+      <li>Six responses to key presses, from a wave to sparks, or none at all</li>
+      <li xml:lang="ru">Шесть откликов на нажатия, от волны до искр, или ни одного</li>
+      <li>Training: touch typing with the next key lit, a reaction game and a key check, with a personal rating</li>
+      <li xml:lang="ru">Тренировка: слепая печать с подсветкой следующей клавиши, игра на реакцию и проверка клавиш с личным рейтингом</li>
+      <li>The keyboard on screen shows what is lit right now</li>
+      <li xml:lang="ru">Схема в окне показывает то, что горит на клавишах прямо сейчас</li>
+      <li>Never writes to the keyboard's permanent memory: close Lume80 and your usual lighting is back</li>
+      <li xml:lang="ru">В постоянную память клавиатуры ничего не пишется: закрой Lume80, и вернётся обычная подсветка</li>
+    </ul>
+    <p>The keyboard has to be connected with a cable. Lume80 is unofficial: it is not affiliated with or endorsed by NuPhy.</p>
+    <p xml:lang="ru">Клавиатура должна быть подключена кабелем. Программа неофициальная: с NuPhy она не связана и ею не одобрена.</p>
+  </description>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>Backgrounds, key responses and colours</caption>
+      <caption xml:lang="ru">Фоны, отклики на нажатия и цвета</caption>
+      <image type="source" width="1800" height="1275">https://raw.githubusercontent.com/BlackBee777/Lume80/v0.2.1/docs/screens/window-en.png</image>
+      <image type="source" width="1800" height="1275" xml:lang="ru">https://raw.githubusercontent.com/BlackBee777/Lume80/v0.2.1/docs/screens/window-ru.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Touch typing: the next key is lit</caption>
+      <caption xml:lang="ru">Слепая печать: следующая клавиша светится</caption>
+      <image type="source" width="1800" height="1275">https://raw.githubusercontent.com/BlackBee777/Lume80/v0.2.1/docs/screens/training-en.png</image>
+      <image type="source" width="1800" height="1275" xml:lang="ru">https://raw.githubusercontent.com/BlackBee777/Lume80/v0.2.1/docs/screens/training-ru.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Light theme and the white keyboard</caption>
+      <caption xml:lang="ru">Светлая тема и белая клавиатура</caption>
+      <image type="source" width="1800" height="1275">https://raw.githubusercontent.com/BlackBee777/Lume80/v0.2.1/docs/screens/white-en.png</image>
+      <image type="source" width="1800" height="1275" xml:lang="ru">https://raw.githubusercontent.com/BlackBee777/Lume80/v0.2.1/docs/screens/white-ru.png</image>
+    </screenshot>
+  </screenshots>
+
+  <url type="homepage">https://github.com/BlackBee777/Lume80</url>
+  <url type="bugtracker">https://github.com/BlackBee777/Lume80/issues</url>
+  <url type="help">https://github.com/BlackBee777/Lume80#faq</url>
+  <url type="vcs-browser">https://github.com/BlackBee777/Lume80</url>
+
+  <categories>
+    <category>Utility</category>
+  </categories>
+  <keywords>
+    <keyword>NuPhy</keyword>
+    <keyword>WH80</keyword>
+    <keyword>RGB</keyword>
+    <keyword>keyboard</keyword>
+    <keyword xml:lang="ru">клавиатура</keyword>
+    <keyword xml:lang="ru">подсветка</keyword>
+    <keyword>typing</keyword>
+    <keyword xml:lang="ru">слепая печать</keyword>
+  </keywords>
+  <branding>
+    <color type="primary" scheme_preference="light">#ff8f86</color>
+    <color type="primary" scheme_preference="dark">#7a100c</color>
+  </branding>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+
+  <releases>
+    <release version="0.2.1" date="2026-12-24">
+      <url type="details">https://github.com/BlackBee777/Lume80/releases/tag/v0.2.1</url>
+      <description>
+        <ul>
+          <li>App stores now show a full description, screenshots and the list of changes</li>
+          <li xml:lang="ru">Магазины приложений показывают подробное описание, снимки и список изменений</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.2.0" date="2026-12-24">
+      <url type="details">https://github.com/BlackBee777/Lume80/releases/tag/v0.2.0</url>
+      <description>
+        <ul>
+          <li>Training: touch typing with the next key lit, a reaction game and a key check, with a personal rating</li>
+          <li xml:lang="ru">Тренировка: слепая печать с подсказкой на клавишах, игра на реакцию и проверка клавиш, личный рейтинг</li>
+          <li>Fire and Snow backgrounds</li>
+          <li xml:lang="ru">Фоны «Огонь» и «Снег»</li>
+          <li>Magnet, Sparks and Boost responses</li>
+          <li xml:lang="ru">Отклики «Магнит», «Искры» и «Разгон»</li>
+          <li>English interface</li>
+          <li xml:lang="ru">Английский интерфейс</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.1.1" date="2026-12-24">
+      <url type="details">https://github.com/BlackBee777/Lume80/releases/tag/v0.1.1</url>
+      <description>
+        <ul>
+          <li>A second copy no longer takes over the first one's menu entry and start at login</li>
+          <li xml:lang="ru">Вторая копия больше не забирает себе ярлык и автозапуск первой</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.1.0" date="2026-12-24">
+      <url type="details">https://github.com/BlackBee777/Lume80/releases/tag/v0.1.0</url>
+      <description>
+        <p>First release</p>
+        <p xml:lang="ru">Первый выпуск</p>
+      </description>
+    </release>
+  </releases>
+</component>

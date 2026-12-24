@@ -30,5 +30,6 @@ permanent memory.
 %{_datadir}/lume80
 %{_datadir}/applications/lume80.desktop
 %{_datadir}/icons/hicolor/256x256/apps/lume80.png
+%{_datadir}/metainfo/io.github.blackbee777.Lume80.metainfo.xml
 %{_prefix}/lib/udev/rules.d/70-lume80.rules
 %license %{_datadir}/licenses/lume80

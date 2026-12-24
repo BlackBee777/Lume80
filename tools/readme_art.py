@@ -93,6 +93,14 @@ def still(name, image, quality=90):
     print(f"{path.name}: {image.size[0]}x{image.size[1]}, {path.stat().st_size // 1024} КБ")
 
 
+def screen(name, image):
+    """PNG для магазинов приложений: WebP показывают не все."""
+    path = ROOT / f"docs/screens/{name}.png"
+    path.parent.mkdir(exist_ok=True)
+    image.save(path, optimize=True)
+    print(f"{path.name}: {image.size[0]}x{image.size[1]}, {path.stat().st_size // 1024} КБ")
+
+
 class Scene:
     """Движок без своего потока: время идёт ровно по кадрам."""
 
@@ -156,7 +164,9 @@ def window(language, theme):
             s.engine.poke(layout.INDEX["J"])
         s.tick()
     wait(200)
-    still(f"window-{language}-{theme}", pil(win.grabWindow()))
+    image = pil(win.grabWindow())
+    still(f"window-{language}-{theme}", image)
+    screen(f"{'window' if theme == 'dark' else 'white'}-{language}", image)
 
 
 def train(language, theme):
@@ -192,7 +202,10 @@ def train(language, theme):
     for _ in range(3):
         s.tick()
     wait(60)
-    still(f"train-{language}-{theme}", pil(win.grabWindow()))
+    image = pil(win.grabWindow())
+    still(f"train-{language}-{theme}", image)
+    if theme == "dark":
+        screen(f"training-{language}", image)
 
 
 def dots(rgb, w=540, h=204, frame=(20, 22)):

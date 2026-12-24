@@ -72,9 +72,9 @@ jobs:
       - name: Поставить всё для проверки
         run: |
           case ${{ matrix.kind }} in
-          rpm) dnf -y -q install xorg-x11-server-Xvfb mesa-dri-drivers mesa-libGL mesa-libEGL git desktop-file-utils ;;
-          deb) apt-get -qq -y install xvfb xauth libgl1-mesa-dri libglx-mesa0 git desktop-file-utils python3-pyside6.qttest ;;
-          arch) pacman -S --noconfirm --needed xorg-server-xvfb xorg-xauth mesa git desktop-file-utils ;;
+          rpm) dnf -y -q install xorg-x11-server-Xvfb mesa-dri-drivers mesa-libGL mesa-libEGL git desktop-file-utils appstream ;;
+          deb) apt-get -qq -y install xvfb xauth libgl1-mesa-dri libglx-mesa0 git desktop-file-utils appstream python3-pyside6.qttest ;;
+          arch) pacman -S --noconfirm --needed xorg-server-xvfb xorg-xauth mesa git desktop-file-utils appstream ;;
           esac
       - run: xvfb-run -a -s "-screen 0 1600x1200x24" packaging/check.sh
       - uses: actions/upload-artifact@v4

@@ -8,6 +8,9 @@ test -x /usr/bin/lume80
 test -f /usr/lib/udev/rules.d/70-lume80.rules
 test -f /usr/share/applications/lume80.desktop
 test ! -e /usr/share/lume80/tests
+desktop-file-validate /usr/share/applications/lume80.desktop
+# Адреса снимков не проверяем: до выпуска метки с ними ещё нет.
+appstreamcli validate --no-net /usr/share/metainfo/io.github.blackbee777.Lume80.metainfo.xml
 
 code=0
 timeout 8 lume80 --demo > "$HOME/log" 2>&1 || code=$?
