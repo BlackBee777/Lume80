@@ -6,6 +6,7 @@ import argparse
 import gc
 import json
 import os
+import re
 import signal
 import sys
 from pathlib import Path
@@ -39,6 +40,15 @@ class Shortcut:
     def enabled(self) -> bool:
         return self.path.exists()
 
+    @property
+    def lost(self) -> bool:
+        """Ярлык есть, но программы по его адресу уже нет: папку перенесли."""
+        if not self.enabled:
+            return False
+        found = re.search(r'^Exec=python3 "(.*)"', self.path.read_text(), re.M)
+        path = re.sub(r"\\(.)", r"\1", found[1]).replace("%%", "%") if found else ""
+        return not Path(path or "/нет").is_file()
+
     def set(self, on: bool, icon: Path) -> None:
         if not on:
             self.path.unlink(missing_ok=True)
@@ -69,8 +79,9 @@ class Backend(QObject):
         self._menu = Shortcut(base / "applications/lume80.desktop")
         self._auto = Shortcut(config.parent.parent / "autostart/lume80.desktop", " --hidden")
         self._icon = store.data_dir() / "lume80.png"
-        for shortcut in (self._menu, self._auto):  # папку программы могли перенести
-            if shortcut.enabled:
+        # Папку программы могли перенести. Живой ярлык другой копии не трогаем.
+        for shortcut in (self._menu, self._auto):
+            if shortcut.lost:
                 shortcut.set(True, self._icon)
         self._pending = False
         self._pause = QTimer(self, singleShot=True, interval=8)

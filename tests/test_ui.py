@@ -3,8 +3,10 @@
 import json
 import os
 import shlex
+import re
 import shutil
 import subprocess
+import tempfile
 import time
 import unittest
 from pathlib import Path
@@ -204,6 +206,26 @@ class Ui(unittest.TestCase):
             self.assertFalse(shortcut.path.exists())
         s.click("tray")
         self.assertFalse(s.backend.tray)
+
+    def test_shortcut_follows_a_moved_folder_but_not_another_copy(self):
+        s = self.stand()
+        menu = s.backend._menu
+        menu.set(True, s.backend._icon)
+        own = menu.path.read_text()
+        with tempfile.TemporaryDirectory() as d:
+            other = Path(d) / 'моя "копия" 100%' / "run.py"
+            other.parent.mkdir()
+            other.write_text("")
+            quoted = str(other).replace('"', '\\"').replace("%", "%%")
+            foreign = re.sub(r"^Exec=.*$", lambda _: f'Exec=python3 "{quoted}"', own, flags=re.M)
+            menu.path.write_text(foreign)
+            self.assertFalse(menu.lost)
+            Stand(name="second").close()
+            self.assertEqual(menu.path.read_text(), foreign)  # чужая живая копия цела
+        self.assertTrue(menu.lost)
+        Stand(name="third").close()
+        self.assertEqual(menu.path.read_text(), own)  # адрес пропал, ярлык починен
+        menu.set(False, s.backend._icon)
 
     def test_settings_survive_restart_and_garbage(self):
         s = self.stand(background="rain")
