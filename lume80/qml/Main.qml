@@ -76,7 +76,7 @@ ApplicationWindow {
             text: {
                 switch (app.problem) {
                 case "missing": return "WH80 не найдена. Подключи её кабелем и поставь переключатель связи в CBL.";
-                case "access": return "Нет доступа к клавиатуре. Как его дать, написано в README, раздел «Доступ».";
+                case "access": return "Нет доступа к клавиатуре. Как его дать, написано в README, шаг 2 установки.";
                 case "silent": return "Клавиатура не отвечает. Пробую ещё раз каждые две секунды.";
                 case "firmware": return "Прошивка " + app.firmware + " ещё не проверена, поэтому живой свет на ней выключен.";
                 }

@@ -1,104 +1,172 @@
-# Lume80
+<h1 align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/hero-dark.webp">
+  <img src="docs/img/hero-light.webp" width="880" alt="Lume80: RGB lighting for the NuPhy WH80 keyboard on Linux">
+</picture>
+</h1>
 
-Живая подсветка для клавиатуры NuPhy WH80 под Linux: шесть фонов, три вида отклика
-на нажатия, свои палитры и раскраска клавиш мышью на схеме.
+<p align="center">
+  <b>Live RGB lighting for the NuPhy WH80 keyboard on Linux.</b><br>
+  Typing ripples, a music spectrum, CPU load and a colour of your own for every key, at 60 frames per second.
+</p>
 
-## Запуск
+<p align="center">
+  <a href="#effects"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/nav-en-1-dark.webp"><img src="docs/img/nav-en-1-light.webp" height="42" alt="Effects"></picture></a>
+  <a href="#install"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/nav-en-2-dark.webp"><img src="docs/img/nav-en-2-light.webp" height="42" alt="Install"></picture></a>
+  <a href="#safety"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/nav-en-3-dark.webp"><img src="docs/img/nav-en-3-light.webp" height="42" alt="Safety"></picture></a>
+  <a href="#keyboards"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/nav-en-4-dark.webp"><img src="docs/img/nav-en-4-light.webp" height="42" alt="Keyboards"></picture></a>
+  <a href="#faq"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/nav-en-5-dark.webp"><img src="docs/img/nav-en-5-light.webp" height="42" alt="FAQ"></picture></a>
+</p>
+
+<p align="center"><a href="README.ru.md">Русский</a></p>
+
+## In short
+
+- **Your computer draws the light, not the firmware.** So the keys can show what built-in effects can't: the spectrum of your music, or the load of every CPU thread.
+- **It can't mess up your keyboard's settings.** Lume80 never writes to permanent memory. Close it, and your usual lighting is back in a couple of seconds.
+- **The keyboard on screen is the real one.** It shows what is lit right now, front light bar included.
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/window-dark.webp">
+  <img src="docs/img/window-light.webp" width="880" alt="Lume80 window with a NuPhy WH80 layout, backgrounds, key response and colours">
+</picture>
+</p>
+
+The interface is in Russian for now.
+
+## Effects
+
+Pick a background and a key response separately and combine them any way you like.
+
+<table>
+  <tr>
+    <td width="33%" align="center" valign="top"><img src="docs/img/bg-flow.webp" width="260" alt="Flow"><br><b>Flow</b><br>colours drift slowly</td>
+    <td width="33%" align="center" valign="top"><img src="docs/img/bg-rain.webp" width="260" alt="Rain"><br><b>Rain</b><br>drops fall from the F row to the space bar</td>
+    <td width="33%" align="center" valign="top"><img src="docs/img/bg-music.webp" width="260" alt="Music"><br><b>Music</b><br>bass on the left, treble on the right</td>
+  </tr>
+  <tr>
+    <td width="33%" align="center" valign="top"><img src="docs/img/bg-load.webp" width="260" alt="Load"><br><b>Load</b><br>a column for every CPU thread</td>
+    <td width="33%" align="center" valign="top"><img src="docs/img/bg-still.webp" width="260" alt="Still"><br><b>Still</b><br>a gradient that doesn't move</td>
+    <td width="33%" align="center" valign="top"><img src="docs/img/bg-paint.webp" width="260" alt="Your colours"><br><b>Your colours</b><br>paint the keys with the mouse</td>
+  </tr>
+</table>
+
+**Key response.** You can also turn it off, and then Lume80 doesn't read key presses at all.
+
+<table>
+  <tr>
+    <td width="33%" align="center" valign="top"><img src="docs/img/re-wave.webp" width="260" alt="Wave"><br><b>Wave</b><br>a ring spreads from the key</td>
+    <td width="33%" align="center" valign="top"><img src="docs/img/re-flash.webp" width="260" alt="Flash"><br><b>Flash</b><br>the key lights up and fades</td>
+    <td width="33%" align="center" valign="top"><img src="docs/img/re-trace.webp" width="260" alt="Trace"><br><b>Trace</b><br>keys heat up and cool down</td>
+  </tr>
+</table>
+
+Colours: six ready palettes, and you can replace any colour in them.
+
+## Install
+
+Tested on Fedora 45 with KDE Plasma (Wayland). Other distributions should work, but I haven't tried them.
+
+**1. Install the dependencies and get Lume80**
 
 ```bash
+sudo dnf install python3-pyside6 python3-numpy pulseaudio-utils
+git clone https://github.com/BlackBee777/Lume80.git
+```
+
+**2. Allow access to the keyboard**, once
+
+```bash
+echo 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="19f5", ATTRS{idProduct}=="a011", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-nuphy-wh80.rules
+sudo udevadm control --reload
+```
+
+**3. Plug the WH80 in with a cable**, set the connection switch to CBL and run
+
+```bash
+cd Lume80
 ./run.py
 ```
 
-Нужны Python 3.12+, PySide6 и numpy. Для фона «Музыка» нужна программа `parec`
-(пакет `pulseaudio-utils`). Без клавиатуры можно посмотреть демо: `./run.py --demo`.
+The red switch on the drawing turns the light on. A menu entry and start at login are in the settings.
 
-Живой свет включает красный тумблер на схеме. Ярлык в меню и запуск при входе
-в систему включаются в настройках программы. Если папку программы перенести,
-запусти её один раз с нового места, и ярлыки поправятся сами.
+No keyboard at hand? Try the demo: `./run.py --demo`.
 
-## Что программа может сделать с клавиатурой
+## Safety
 
-Почти ничего, и это сделано нарочно. Собрать можно только пять команд:
+Lume80 can send only five commands to the keyboard. Everything else is refused before it is sent: reset, calibration, key mapping, writes to permanent memory, firmware.
 
-| Команда | Что делает |
+| Command | What it does | Changes anything? |
+|---|---|---|
+| `0x03` | reads the firmware version | no |
+| `0x05` | reads the lighting settings | no |
+| `0x0A` | reads the saved key colours | no |
+| `0xDE` | reads what is lit now | no |
+| `0xDD` | shows a frame | only working memory, the frame fades by itself |
+
+- **Unknown firmware.** Lume80 won't light it, it only reads and tells you so.
+- **Key presses.** Read only from the WH80, only for the key response, and never stored.
+- **Music.** It listens to what plays in your headphones or speakers, not to the microphone. Nothing is recorded.
+- **Network.** It doesn't connect anywhere.
+
+The protocol is unofficial and NuPhy has not published it. Use at your own risk.
+
+## Keyboards
+
+| Keyboard | Status |
 |---|---|
-| `0x03` | читает версию прошивки |
-| `0x05` | читает сохранённые настройки подсветки |
-| `0x0A` | читает сохранённые цвета клавиш |
-| `0xDE` | читает то, что светится сейчас |
-| `0xDD` | показывает кадр из оперативной памяти |
+| NuPhy WH80, firmware 1.22, cable | works, tested |
+| NuPhy WH80, firmware 1.23, cable | should work, the protocol is described as the same, but I haven't tested it |
+| NuPhy WH80 over the 2.4 GHz dongle or Bluetooth | not yet |
+| Air75 HE, Halo65 HE, Field75 HE | maybe, their protocol looks similar; an owner is needed to test |
 
-Остальные команды `lume80/protocol.py` отклоняет ещё до отправки: сброс, калибровку,
-раскладку, запись во flash-память, обновление прошивки. Кадр живёт в оперативной памяти
-и гаснет сам через 1-2 секунды после последнего обновления, даже если программа упала.
+Do you have one and want to help? [Open an issue](https://github.com/BlackBee777/Lume80/issues) with the model and firmware version.
 
-- Пишет только в служебный интерфейс, дескриптор которого совпал полностью.
-- Светит только на прошивках 1.22 и 1.23. На незнакомой только читает и сообщает об этом.
-  Новую прошивку добавляют в `KNOWN_FIRMWARE`, когда проверено, что `0xDD` там означает то же самое.
-- При первом подключении кладёт копию настроек подсветки в `~/.local/share/lume80/backup`.
-- Нажатия читает только с WH80, только пока включён отклик, и нигде не сохраняет.
-- Для «Музыки» слушает то, что играет в колонках, а не микрофон. Запись не ведётся.
+## FAQ
 
-Протокол неофициальный. Его описание и карта светодиодов WH80 взяты из проекта
-[nuphy-rgb](https://github.com/The-DarkMatter/nuphy-rgb), его лицензия MIT лежит
-в `licenses/nuphy-rgb.txt`.
+<details>
+<summary>Why is it dim?</summary>
+<br>
+Lume80's brightness is multiplied by the keyboard's own brightness. Turn that up with the Fn keys.
+</details>
 
-Lume80 не связана с NuPhy и ею не одобрена. NuPhy и WH80 принадлежат их владельцу.
+<details>
+<summary>Can it control the front light bar?</summary>
+<br>
+No. The firmware keeps the bar to itself and doesn't allow live changes. The drawing shows its real state.
+</details>
 
-## Ограничения
+<details>
+<summary>Can I keep NuPhyIO or OpenRGB open?</summary>
+<br>
+Better not: two programs will fight over one keyboard and the light will flicker.
+</details>
 
-- Работает по кабелю. Донгл 2,4 ГГц и Bluetooth не поддерживаются.
-- Передней полосой прошивка управляет сама. На схеме видно её настоящее состояние.
-- Яркость умножается на собственную яркость клавиатуры. Если тускло, прибавь её через Fn.
-- NuPhyIO и OpenRGB одновременно с программой лучше не запускать: они будут мешать друг другу.
-- Если клавиши переназначены в самой клавиатуре, отклик пойдёт от места исходной клавиши.
+<details>
+<summary>It says there is no access to the keyboard</summary>
+<br>
+Repeat step 2 of the installation and plug the cable in again.
+</details>
 
-## Доступ
+<details>
+<summary>I remapped my keys and the response lights up in the wrong place</summary>
+<br>
+Lume80 recognises a key by its code. If the code is changed in the keyboard itself, the response starts from the original key's place.
+</details>
 
-Если программа пишет «Нет доступа к клавиатуре», создай файл
-`/etc/udev/rules.d/70-nuphy-wh80.rules` с такой строкой и переподключи кабель:
+<details>
+<summary>Is there a Windows or macOS version?</summary>
+<br>
+Not now, keyboard access is written for Linux. On Windows, <a href="https://github.com/The-DarkMatter/nuphy-rgb">nuphy-rgb</a> supports the WH80.
+</details>
 
-```
-SUBSYSTEM=="hidraw", ATTRS{idVendor}=="19f5", ATTRS{idProduct}=="a011", TAG+="uaccess"
-```
+## For developers
 
-## Устройство
+How it works, how to add an effect and how to run the tests: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-| Файл | За что отвечает |
-|---|---|
-| `lume80/protocol.py` | кадры USB и список разрешённых команд |
-| `lume80/device.py` | поиск клавиатуры и обмен |
-| `lume80/layout.py` | расположение клавиш, светодиоды, коды |
-| `lume80/effects.py` | фоны и отклики; новый эффект добавляется сюда |
-| `lume80/engine.py` | 60 кадров в секунду, подключение, плавные переходы |
-| `lume80/sensors.py` | нажатия, звук, нагрузка процессора |
-| `lume80/app.py`, `lume80/qml/` | окно |
-| `lume80/art.py`, `lume80/shaders/` | схема клавиатуры: слои готовит Python, складывает видеокарта |
+## Credits and license
 
-После правки `.frag` запусти `lume80/shaders/build.sh`, нужен пакет `qt6-qtshadertools`.
+The WH80 protocol was worked out by [nuphy-rgb](https://github.com/The-DarkMatter/nuphy-rgb), which is also the source of the LED map ([MIT](licenses/nuphy-rgb.txt)). Lume80 wouldn't exist without it. The code was written together with [Claude Code](https://claude.com/claude-code).
 
-Рисовать из Python внутри отрисовки Qt (`QQuickPaintedItem`) здесь нельзя: поток отрисовки
-и главный поток намертво заблокируют друг друга.
-
-Обращение из QML к свойству `app` это вызов Python, в обработчиках мыши ему не место:
-игровая мышь шлёт тысячи движений в секунду. Изменения настроек `Backend._touch` собирает
-в 120 обновлений в секунду.
-
-## Проверки
-
-```bash
-python3 tests/run.py
-```
-
-```bash
-python3 tests/hardware.py
-```
-
-```bash
-python3 tests/smooth.py
-```
-
-Первая команда обходится без клавиатуры и экрана. Вторая около 20 секунд светит на настоящей WH80
-и сверяет, что её сохранённые настройки не изменились. Третья на 15 секунд открывает окно
-на настоящем экране и меряет плавность: зависания отрисовки видны только там.
-С ключом `--keyboard` она работает через настоящую клавиатуру, Lume80 перед этим закрой.
+Lume80 is licensed under [GPL-3.0](LICENSE). It is unofficial: not affiliated with or endorsed by NuPhy. NuPhy and WH80 are names of their respective owner.

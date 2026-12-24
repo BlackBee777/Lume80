@@ -1,0 +1,170 @@
+<h1 align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/hero-dark.webp">
+  <img src="docs/img/hero-light.webp" width="880" alt="Lume80: RGB-подсветка клавиатуры NuPhy WH80 для Linux">
+</picture>
+</h1>
+
+<p align="center">
+  <b>Живая RGB-подсветка для клавиатуры NuPhy WH80 под Linux.</b><br>
+  Волны от нажатий, музыка, загрузка процессора и свой цвет для каждой клавиши, 60 кадров в секунду.
+</p>
+
+<p align="center">
+  <a href="#эффекты"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/nav-ru-1-dark.webp"><img src="docs/img/nav-ru-1-light.webp" height="42" alt="Эффекты"></picture></a>
+  <a href="#установка"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/nav-ru-2-dark.webp"><img src="docs/img/nav-ru-2-light.webp" height="42" alt="Установка"></picture></a>
+  <a href="#безопасность"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/nav-ru-3-dark.webp"><img src="docs/img/nav-ru-3-light.webp" height="42" alt="Безопасность"></picture></a>
+  <a href="#клавиатуры"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/nav-ru-4-dark.webp"><img src="docs/img/nav-ru-4-light.webp" height="42" alt="Клавиатуры"></picture></a>
+  <a href="#вопросы"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/nav-ru-5-dark.webp"><img src="docs/img/nav-ru-5-light.webp" height="42" alt="Вопросы"></picture></a>
+</p>
+
+<p align="center"><a href="README.md">English</a></p>
+
+## Коротко
+
+- **Рисует компьютер, а не прошивка.** Поэтому на клавишах возможно то, чего нет во встроенных эффектах: спектр музыки, загрузка каждого потока процессора.
+- **Клавиатуру нельзя испортить настройкой.** В её постоянную память программа не пишет вообще. Закрыл программу, и через пару секунд вернулась обычная подсветка.
+- **Схема в окне показывает правду.** На ней то, что горит на клавишах прямо сейчас, вместе с передней полосой.
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/window-dark.webp">
+  <img src="docs/img/window-light.webp" width="880" alt="Окно Lume80 со схемой NuPhy WH80, выбором фона, отклика и цветов">
+</picture>
+</p>
+
+## Эффекты
+
+Фон и отклик выбираются отдельно и сочетаются как угодно.
+
+<table>
+  <tr>
+    <td width="33%" align="center" valign="top"><img src="docs/img/bg-flow.webp" width="260" alt="Течение"><br><b>Течение</b><br>цвета медленно переливаются</td>
+    <td width="33%" align="center" valign="top"><img src="docs/img/bg-rain.webp" width="260" alt="Дождь"><br><b>Дождь</b><br>капли падают от F-ряда к пробелу</td>
+    <td width="33%" align="center" valign="top"><img src="docs/img/bg-music.webp" width="260" alt="Музыка"><br><b>Музыка</b><br>басы слева, верха справа</td>
+  </tr>
+  <tr>
+    <td width="33%" align="center" valign="top"><img src="docs/img/bg-load.webp" width="260" alt="Нагрузка"><br><b>Нагрузка</b><br>столбец на каждый поток процессора</td>
+    <td width="33%" align="center" valign="top"><img src="docs/img/bg-still.webp" width="260" alt="Ровный"><br><b>Ровный</b><br>переход цветов без движения</td>
+    <td width="33%" align="center" valign="top"><img src="docs/img/bg-paint.webp" width="260" alt="Свои цвета"><br><b>Свои цвета</b><br>красишь клавиши мышью на схеме</td>
+  </tr>
+</table>
+
+**Отклик на нажатия.** Его можно и выключить, тогда программа не читает нажатия совсем.
+
+<table>
+  <tr>
+    <td width="33%" align="center" valign="top"><img src="docs/img/re-wave.webp" width="260" alt="Волна"><br><b>Волна</b><br>от клавиши расходится кольцо</td>
+    <td width="33%" align="center" valign="top"><img src="docs/img/re-flash.webp" width="260" alt="Вспышка"><br><b>Вспышка</b><br>клавиша вспыхивает и гаснет</td>
+    <td width="33%" align="center" valign="top"><img src="docs/img/re-trace.webp" width="260" alt="След"><br><b>След</b><br>клавиши греются и остывают</td>
+  </tr>
+</table>
+
+Цвета: шесть готовых палитр, и любой цвет в них можно заменить своим.
+
+## Установка
+
+Проверено на Fedora 45 с KDE Plasma (Wayland). На других дистрибутивах должно работать, но я не проверял.
+
+**1. Поставь зависимости и скачай программу**
+
+```bash
+sudo dnf install python3-pyside6 python3-numpy pulseaudio-utils
+git clone https://github.com/BlackBee777/Lume80.git
+```
+
+**2. Разреши доступ к клавиатуре**, это нужно один раз
+
+```bash
+echo 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="19f5", ATTRS{idProduct}=="a011", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-nuphy-wh80.rules
+sudo udevadm control --reload
+```
+
+**3. Подключи WH80 кабелем**, поставь переключатель связи в CBL и запусти
+
+```bash
+cd Lume80
+./run.py
+```
+
+Красный тумблер на схеме зажигает свет. Ярлык в меню и запуск вместе с системой включаются в настройках.
+
+Клавиатуры под рукой нет? Посмотри демо: `./run.py --demo`.
+
+## Безопасность
+
+Программа умеет отправлять клавиатуре только пять команд. Остальные она отклоняет ещё до отправки: сброс, калибровку, раскладку, запись в постоянную память, прошивку.
+
+| Команда | Что делает | Меняет что-нибудь? |
+|---|---|---|
+| `0x03` | читает версию прошивки | нет |
+| `0x05` | читает настройки подсветки | нет |
+| `0x0A` | читает сохранённые цвета клавиш | нет |
+| `0xDE` | читает, что горит сейчас | нет |
+| `0xDD` | показывает кадр | только оперативную память, кадр гаснет сам |
+
+- **Незнакомая прошивка.** На ней программа не светит, только читает и говорит об этом.
+- **Нажатия.** Читаются только с WH80, только ради отклика, нигде не сохраняются.
+- **Музыка.** Программа слушает то, что играет в наушниках или колонках, а не микрофон. Записи нет.
+- **Сеть.** Программа никуда не подключается.
+
+Протокол неофициальный, NuPhy его не публиковала. Пользуешься на свой риск.
+
+## Клавиатуры
+
+| Клавиатура | Состояние |
+|---|---|
+| NuPhy WH80, прошивка 1.22, кабель | работает, проверено |
+| NuPhy WH80, прошивка 1.23, кабель | должна работать, протокол описан как тот же, но я не проверял |
+| NuPhy WH80 через донгл 2,4 ГГц или Bluetooth | пока нет |
+| Air75 HE, Halo65 HE, Field75 HE | возможно, протокол у них похожий; нужен владелец для проверки |
+
+Есть такая клавиатура и желание помочь? [Напиши в Issues](https://github.com/BlackBee777/Lume80/issues), какая модель и версия прошивки.
+
+## Вопросы
+
+<details>
+<summary>Почему тускло?</summary>
+<br>
+Яркость программы умножается на яркость самой клавиатуры. Прибавь её на клавишах через Fn.
+</details>
+
+<details>
+<summary>Можно ли управлять передней полосой?</summary>
+<br>
+Нет. Прошивка оставляет её себе и вживую менять не даёт. На схеме видно её настоящее состояние.
+</details>
+
+<details>
+<summary>Можно ли держать открытыми NuPhyIO или OpenRGB?</summary>
+<br>
+Лучше не надо: две программы будут спорить за одну клавиатуру, и свет начнёт мигать.
+</details>
+
+<details>
+<summary id="доступ">Пишет «Нет доступа к клавиатуре»</summary>
+<br>
+Повтори шаг 2 из установки и переподключи кабель.
+</details>
+
+<details>
+<summary>Клавиши переназначены, и отклик загорается не там</summary>
+<br>
+Программа узнаёт клавишу по её коду. Если код изменён в самой клавиатуре, отклик пойдёт от места исходной клавиши.
+</details>
+
+<details>
+<summary>Будет ли версия для Windows или macOS?</summary>
+<br>
+Пока нет, доступ к клавиатуре написан под Linux. На Windows для WH80 есть <a href="https://github.com/The-DarkMatter/nuphy-rgb">nuphy-rgb</a>.
+</details>
+
+## Для разработчиков
+
+Как всё устроено, как добавить эффект и как запускать проверки, описано в [docs/DEVELOPMENT.ru.md](docs/DEVELOPMENT.ru.md).
+
+## Благодарности и лицензия
+
+Протокол WH80 разобрал проект [nuphy-rgb](https://github.com/The-DarkMatter/nuphy-rgb), оттуда же карта светодиодов ([MIT](licenses/nuphy-rgb.txt)). Без него Lume80 не было бы. Код написан вместе с [Claude Code](https://claude.com/claude-code).
+
+Lume80 распространяется по лицензии [GPL-3.0](LICENSE). Программа неофициальная: с NuPhy не связана и ею не одобрена, названия NuPhy и WH80 принадлежат их владельцу.

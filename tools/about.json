@@ -1,0 +1,25 @@
+{
+ "name": "Lume80",
+ "description": "Live RGB lighting for the NuPhy WH80 keyboard on Linux: typing ripples, music spectrum, CPU load, per-key colours. Подсветка NuPhy WH80 для Linux.",
+ "topics": [
+  "nuphy",
+  "nuphy-wh80",
+  "wh80",
+  "keyboard",
+  "mechanical-keyboard",
+  "hall-effect",
+  "rgb",
+  "rgb-lighting",
+  "keyboard-rgb",
+  "keyboard-lighting",
+  "linux",
+  "linux-app",
+  "kde",
+  "wayland",
+  "audio-visualizer",
+  "hidraw",
+  "pyside6",
+  "qml",
+  "python"
+ ]
+}
