@@ -40,6 +40,8 @@ class Engine:
         self.size = 0.5
         self.paint = np.zeros((layout.COUNT, 3))
         self.ramp = Ramp(PALETTES[0].stops, PALETTES[0].spark)
+        self.stage = None  # упражнение тренировки вместо фона и отклика
+        self.on_stage = lambda: None  # в упражнении что-то случилось само
         self.watching = False  # окно видно, значит, нужен снимок клавиатуры для схемы
 
         # Состояние для окна.
@@ -94,15 +96,15 @@ class Engine:
 
     @property
     def lit(self) -> bool:
-        return self.on or self._level > 0.004
+        return self.on or self.stage is not None or self._level > 0.004
 
     # ------------------------------------------------------------ кадр
 
     def _sensors(self) -> None:
         for worker, needed in (
-            (self.presses, self.on and self.response != "none"),
-            (self.audio, self.on and self.background == "music"),
-            (self.cpu, self.on and self.background == "load"),
+            (self.presses, self.stage.listens if self.stage else self.on and self.response != "none"),
+            (self.audio, self.on and not self.stage and self.background == "music"),
+            (self.cpu, self.on and not self.stage and self.background == "load"),
         ):
             if needed and not worker.running:
                 worker.start()
@@ -112,10 +114,12 @@ class Engine:
     def compose(self, dt: float) -> np.ndarray:
         """Один кадр в цветах экрана, 0..1."""
         with self.lock:
-            if self.background != self._bg_name:
+            stage = self.stage
+            wanted = stage or self.background
+            if wanted != self._bg_name:
                 self._old_bg, self._mix = self._bg, 0.0
-                self._bg = effects.BACKGROUNDS[self.background]()
-                self._bg_name = self.background
+                self._bg = stage or effects.BACKGROUNDS[self.background]()
+                self._bg_name = wanted
             if self.response != self._re_name:
                 self._re, self._re_name = effects.RESPONSES[self.response](), self.response
             hits, held = self.presses.take()
@@ -123,7 +127,9 @@ class Engine:
             s = self._scene
             s.dt, s.t = dt, s.t + dt
             s.ramp, s.speed, s.size, s.paint = self.ramp, self.speed, self.size, self.paint
-            on, brightness = self.on, self.brightness
+            on, brightness = self.on or stage is not None, self.brightness
+            if stage is not None:
+                stage.feed(hits)
         s.bands, s.loads = self.audio.bands, self.cpu.loads
         s.hits = hits + clicks
         s.held = np.zeros(layout.COUNT)
@@ -132,14 +138,19 @@ class Engine:
         self.depth += (s.held - self.depth) * effects.ease(30, dt)
         self.depth[s.hits] = 1.0
 
-        out = self._bg.draw(s)
+        with self.lock:
+            out = self._bg.draw(s)
         if self._old_bg is not None:
             self._mix = min(1.0, self._mix + dt / FADE)
             k = effects.smooth(0, 1, self._mix)
             out = self._old_bg.draw(s) * (1 - k) + out * k
             if self._mix >= 1:
                 self._old_bg = None
-        out = self._re.draw(s, out)
+        if stage is None:
+            out = self._re.draw(s, out)
+        elif stage.changed:
+            stage.changed = False
+            self.on_stage()
         goal = 1.0 if on else 0.0
         self._level += (goal - self._level) * effects.ease(9, dt)
         if abs(goal - self._level) < 0.003:  # не ползти к цели бесконечно

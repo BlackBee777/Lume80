@@ -26,7 +26,7 @@ ApplicationWindow {
     readonly property bool asleep: !visible || visibility === Window.Minimized
     readonly property real side: 40
 
-    onAsleepChanged: app.watch(!asleep)
+    onAsleepChanged: { app.watch(!asleep); if (!visible) trainer.close() }
     Component.onCompleted: {
         Lang.words = Qt.binding(() => JSON.parse(app.words));
         Theme.dark = Qt.binding(() => app.dark); Theme.caseDark = Qt.binding(() => app.case === "black"); app.watch(!asleep) }
@@ -71,26 +71,35 @@ ApplicationWindow {
         Label {
             id: statusText
             objectName: "status"
-            anchors { left: logo.right; leftMargin: 28; right: fresh.visible ? fresh.left : gear.left; rightMargin: 20; verticalCenter: parent.verticalCenter }
+            anchors { left: logo.right; leftMargin: 28; right: fresh.visible ? fresh.left : train.left; rightMargin: 20; verticalCenter: parent.verticalCenter }
             elide: Text.ElideRight
             color: app.problem === "" ? Theme.soft : Theme.ink
             font.weight: app.problem === "" ? Font.Normal : Font.Medium
             text: {
                 switch (app.problem) {
-                case "missing": return Lang.t("WH80 не найдена. Подключи её кабелем и поставь переключатель связи в CBL.");
-                case "access": return Lang.t("Нет доступа к клавиатуре. Переподключи кабель или загляни в «Вопросы» в README.");
+                case "missing": return Lang.t("WH80 не найдена. Подключи кабель, переключатель связи в CBL.");
+                case "access": return Lang.t("Нет доступа к клавиатуре. Переподключи кабель или открой README.");
                 case "silent": return Lang.t("Клавиатура не отвечает. Пробую ещё раз каждые две секунды.");
-                case "firmware": return Lang.t("Прошивка %1 ещё не проверена, поэтому живой свет на ней выключен.").arg(app.firmware);
+                case "firmware": return Lang.t("Прошивка %1 не проверена, живой свет на ней выключен.").arg(app.firmware);
                 }
                 if (!app.connected) return Lang.t("Ищу клавиатуру");
+                if (trainer.mode !== "") return Lang.t("WH80 подключена, идёт тренировка");
                 if (!app.on) return Lang.t("WH80 подключена, работает её собственная подсветка");
                 return app.fps > 0 ? Lang.t("WH80 подключена, живой свет, %1 кадров в секунду").arg(app.fps) : Lang.t("WH80 подключена, живой свет");
             }
         }
         PushButton {
+            id: train
+            objectName: "trainButton"
+            anchors { right: gear.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+            label: Lang.t("Тренировка")
+            strong: trainer.mode !== ""
+            onClicked: trainer.mode === "" ? trainer.open("typing") : trainer.close()
+        }
+        PushButton {
             id: fresh
             objectName: "updateButton"
-            anchors { right: gear.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+            anchors { right: train.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
             visible: updates.version !== ""
             strong: true
             label: Lang.t("Обновление %1").arg(updates.version)
@@ -122,8 +131,8 @@ ApplicationWindow {
     Board {
         id: board
         objectName: "board"
-        live: app.on
-        painting: win.painting
+        painting: win.painting && trainer.mode === ""
+        live: app.on || trainer.mode !== ""
         unit: Math.min((win.width - 2 * win.side) / cols, (deck.y - header.height - 26) / rows)
         x: Math.round((win.width - width) / 2)
         y: Math.round(header.height + Math.max(0, (deck.y - header.height - 26 - height) / 2))
@@ -134,6 +143,10 @@ ApplicationWindow {
         id: deck
         objectName: "deck"
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 22 }
+        enabled: trainer.mode === ""
+        opacity: enabled ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
         // На широком экране миниатюры не растут бесконечно, место достаётся клавиатуре.
         width: Math.min(win.width - 2 * win.side, 1400)
         height: Math.max(backs.implicitHeight, palettes.implicitHeight, 204) + 38
@@ -369,6 +382,12 @@ ApplicationWindow {
         }
     }
 
+    Training {
+        objectName: "training"
+        anchors.fill: deck
+        active: win.active && !settings.opened && !news.opened
+    }
+
     Picker {
         id: picker
         property int slot: 0   // 0..2 фон, 3 отклик, 4 кисть
@@ -433,7 +452,7 @@ ApplicationWindow {
                     lineHeight: 1.2
                     color: Theme.soft
                     font.pixelSize: 13
-                    text: Lang.t("Живой свет хранится только в оперативной памяти клавиатуры. Её настройки, раскладку и прошивку %1 программа изменить не может.\n\nПередней полосой управляет сама клавиатура, на схеме видно её настоящее состояние.\n\nНажатия читаются только с WH80 и только ради отклика. Они нигде не сохраняются.").arg(app.firmware).replace("  ", " ")
+                    text: Lang.t("Живой свет хранится только в оперативной памяти клавиатуры. Её настройки, раскладку и прошивку %1 программа изменить не может.\n\nПередней полосой управляет сама клавиатура, на схеме видно её настоящее состояние.\n\nНажатия читаются только с WH80, ради отклика и проверки клавиш. Они нигде не сохраняются.").arg(app.firmware).replace("  ", " ")
                 }
             }
             Column {

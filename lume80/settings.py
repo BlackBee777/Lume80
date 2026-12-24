@@ -34,6 +34,9 @@ class Settings:
     theme: str = "auto"  # окно: auto, light, dark
     case: str = "black"  # клавиатура на схеме: white, black
     language: str = "auto"  # auto, ru, en
+    train_language: str = ""  # язык текста в тренировке, пусто значит как в окне
+    train_level: int = 2
+    train_blind: bool = False
     tray: bool = True
     updates: bool = True  # раз в день спрашивать о новой версии
     checked: int = 0  # когда спрашивали в последний раз
@@ -56,6 +59,9 @@ class Settings:
             self.response = base.response
         if self.theme not in ("auto", "light", "dark"):
             self.theme = base.theme
+        if self.train_language not in ("", "ru", "en"):
+            self.train_language = ""
+        self.train_level = min(3, max(0, self.train_level))
         if self.language not in ("auto", "ru", "en"):
             self.language = base.language
         if self.case not in ("white", "black"):

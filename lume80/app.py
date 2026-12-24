@@ -22,6 +22,8 @@ from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 from . import APP_NAME, VERSION, art, layout
 from . import settings as store
 from .engine import Engine
+from .progress import Progress
+from .trainer import Trainer
 from .updates import Updates, wait_for_exit
 from .palettes import BY_ID, PALETTES, parse, ramp, to_hex
 
@@ -397,6 +399,8 @@ def build(engine: Engine, config: Path) -> tuple[Backend, QQmlApplicationEngine]
     backend.updater = Updates(backend, ROOT, parent=backend)
     qml.rootContext().setContextProperty("app", backend)
     qml.rootContext().setContextProperty("updates", backend.updater)
+    backend.trainer = Trainer(backend, engine, Progress(store.data_dir() / (config.stem.replace("config", "progress") + ".json")), backend)
+    qml.rootContext().setContextProperty("trainer", backend.trainer)
     qml.load(QUrl.fromLocalFile(QML / "Main.qml"))
     if not qml.rootObjects():
         raise SystemExit("Не удалось загрузить окно")

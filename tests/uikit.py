@@ -41,7 +41,7 @@ class Stand:
         self.backend, self.qml = build(self.engine, config)
         self.win = self.qml.rootObjects()[0]
         for k, v in {"language": "ru", "theme": "dark", "case": "black", **settings}.items():
-            setattr(self.backend, k, v)
+            setattr(self.backend if hasattr(type(self.backend), k) else self.backend.s, k, v)
         self.win.resize(*win_size)
         self.win.show()
         QTest.qWaitForWindowExposed(self.win)

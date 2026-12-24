@@ -240,6 +240,131 @@ class Ui(unittest.TestCase):
         s.backend.config.write_text("{oops")
         self.assertEqual(settings.load(s.backend.config), settings.Settings())
 
+    # ------------------------------------------------------------ тренировка
+
+    def test_typing_with_real_keys(self):
+        s = self.stand(train_language="en", train_level=2)
+        t = s.backend.trainer
+        s.click("trainButton")
+        s.wait(300)
+        self.assertTrue(s.port.live)  # свет тренировки горит и при выключенном тумблере
+        self.assertFalse(s.find("deck").isVisible())
+        text = t.stage.text
+        QTest.keyClick(s.win, "7")
+        self.assertEqual((t.stage.pos, t.stage.errors), (0, 1))
+        for c in text:
+            QTest.keyClick(s.win, c)
+        s.wait(900)
+        self.assertTrue(t.stage.done)
+        stats = t.progress.stats("typing")
+        self.assertEqual((stats["runs"], stats["rating"]), (1, t.result["points"]))
+        self.assertEqual(s.find("rating").property("text"), str(stats["rating"]))
+        self.assertEqual(s.find("resultSpeed").property("text"), str(t.stage.speed(0)))
+        QTest.keyClick(s.win, Qt.Key.Key_Return)
+        s.wait(100)
+        self.assertFalse(t.stage.done)
+        QTest.keyClick(s.win, Qt.Key.Key_Escape)
+        s.wait(300)
+        self.assertEqual(t.mode, "")
+        self.assertTrue(s.find("deck").isVisible())
+        self.assertIsNone(s.engine.stage)
+
+    def test_training_settings_and_layouts(self):
+        s = self.stand()
+        t = s.backend.trainer
+        s.click("trainButton")
+        s.wait(250)
+        s.click("text-en")
+        s.click("level-0")
+        self.assertEqual((t.stage.language, t.stage.level), ("en", 0))
+        t.key(0, "я")
+        self.assertTrue(t.stage.wrong_layout)
+        s.wait(50)
+        self.assertIn("английскую", s.find("trainHint").property("text"))
+        s.click("blind")
+        self.assertTrue(t.stage.blind)
+        s.wait(1400)
+        self.assertEqual(int(s.engine.shown.max()), 0)  # вслепую клавиатура погашена
+        self.assertEqual((s.backend.s.train_language, s.backend.s.train_level, s.backend.s.train_blind), ("en", 0, True))
+
+    def test_game_from_start_to_end(self):
+        from lume80.trainer import BY_CODE
+        codes = {i: c + 8 for c, i in BY_CODE.items()}
+        s = self.stand(on=True)
+        t = s.backend.trainer
+        t.open("catch")
+        s.wait(300)
+        QTest.keyClick(s.win, Qt.Key.Key_Return)
+        self.assertTrue(t.stage.running)
+        end = time.monotonic() + 12
+        while not t.stage.over and time.monotonic() < end:
+            if t.stage.target is not None:
+                want = t.stage.target if t.stage.score < 4 else next(k for k in t.stage.KEYS if k != t.stage.target)
+                t.key(codes[want], "")
+            s.wait(15)
+        s.wait(900)
+        self.assertEqual((t.stage.score, t.stage.lives), (4, 0))
+        self.assertEqual(s.find("score").property("text"), "4")
+        self.assertEqual(t.progress.stats("catch")["best"], 4)
+
+    def test_key_check_listens_to_the_keyboard_only_while_open(self):
+        s = self.stand()
+        started, stopped = [], []
+        s.engine.presses.start = lambda: started.append(1)
+        t = s.backend.trainer
+        t.open("typing")
+        s.wait(200)
+        self.assertEqual(started, [])  # для печати хватает самого окна
+        t.open("keys")
+        s.wait(200)
+        self.assertTrue(started)
+        s.engine.presses.update({layout.INDEX["LWin"], layout.INDEX["Esc"]})
+        s.wait(200)
+        self.assertEqual(t.info["count"], 2)
+        QTest.keyClick(s.win, Qt.Key.Key_Escape)  # здесь Esc проверяют, а не выходят по нему
+        self.assertEqual(t.mode, "keys")
+
+    def test_training_ends_when_the_window_closes(self):
+        s = self.stand(on=True, background="still", response="none")
+        s.wait(900)
+        before = s.engine.shown.copy()
+        s.click("trainButton")
+        s.wait(900)
+        self.assertGreater(int(np.abs(s.engine.shown.astype(int) - before).max()), 60)
+        s.win.close()
+        s.wait(900)
+        self.assertEqual(s.backend.trainer.mode, "")
+        np.testing.assert_array_equal(s.engine.shown, before)
+
+    def training_layout(self, language):
+        from lume80.trainer import place
+        s = self.stand(win_size=(1080, 740), language=language, train_level=3)
+        t = s.backend.trainer
+        for i in range(12):
+            t.progress.add("typing", 150 + i * 8, 150 + i * 8)
+        t.progress.add("catch", 120, 12)
+        for mode in ("typing", "catch", "keys"):
+            t.open(mode)
+            s.wait(900)
+            shot(s, f"train-{mode}-{language}")
+            self.check_layout(s, (mode, language))
+            if mode == "typing":
+                self.assertLessEqual(s.find("passage").height() + 12, s.find("sheet").height())
+                for n, c in enumerate(t.stage.text):
+                    if n < 30:
+                        t.stage.press(None, "7", 1.0)
+                    t.stage.press(None, c, 1.0 + n * 0.06)
+                t._after()
+                s.wait(1200)
+                shot(s, f"train-result-{language}")
+                self.check_layout(s, ("итог", language))
+
+    def test_training_layout_ru(self):
+        self.training_layout("ru")
+
+    def test_training_layout_en(self):
+        self.training_layout("en")
+
     # ------------------------------------------------------------ язык
 
     def test_every_text_is_translated(self):
@@ -257,7 +382,8 @@ class Ui(unittest.TestCase):
             source = (root / f"{name}.py").read_text()
             used |= set(re.findall(r'(?:CannotUpdate\(\s*|self\.error = |say\()"([^"]+)"', source))
         from lume80.palettes import PALETTES
-        used |= {p.name for p in PALETTES}
+        from lume80.progress import RANKS
+        used |= {p.name for p in PALETTES} | {name for steps in RANKS.values() for _, name in steps}
         self.assertEqual(used - set(words), set(), "нет перевода")
         self.assertEqual(set(words) - used, set(), "лишние строки")
         for source, text in words.items():
@@ -456,7 +582,7 @@ class Ui(unittest.TestCase):
             self.assertFalse(item.property("truncated"), (where, "обрезано", text))
             self.assertGreaterEqual(item.property("font").pixelSize(), 13, (where, text))
             labels.append((text, a, a + QPoint(int(item.property("contentWidth")), int(item.property("contentHeight")))))
-        self.assertGreater(len(labels), 15)
+        self.assertGreater(len(labels), 10)
         for i, (t1, a1, b1) in enumerate(labels if overlaps else []):  # всплывающее окно лежит поверх
             for t2, a2, b2 in labels[i + 1 :]:
                 apart = b1.x() <= a2.x() or b2.x() <= a1.x() or b1.y() <= a2.y() or b2.y() <= a1.y()
