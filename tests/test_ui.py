@@ -64,14 +64,14 @@ class Ui(unittest.TestCase):
 
     def test_every_effect_can_be_chosen(self):
         s = self.stand(on=True)
-        for name in ("rain", "music", "load", "still", "paint", "flow"):
+        for name in ("rain", "snow", "fire", "music", "load", "still", "paint", "flow"):
             s.click(f"bg-{name}")
             self.assertEqual(s.backend.background, name)
             s.engine.audio.bands = np.linspace(1, 0.2, 17)
             s.engine.cpu.loads = np.linspace(0.1, 1, 16)
             s.wait(700)
             shot(s, f"bg-{name}")
-        for name in ("flash", "trace", "none", "wave"):
+        for name in ("flash", "trace", "pull", "sparks", "boost", "none", "wave"):
             s.click(f"re-{name}")
             self.assertEqual(s.backend.response, name)
             for key in "QWERTY":
@@ -90,7 +90,7 @@ class Ui(unittest.TestCase):
 
     def test_response_off_is_easy_to_find(self):
         s = self.stand(on=True, background="still")
-        off, others = s.find("re-none"), [s.find(f"re-{n}") for n in ("wave", "flash", "trace")]
+        off, others = s.find("re-none"), [s.find(f"re-{n}") for n in ("wave", "flash", "trace", "pull", "sparks", "boost")]
         self.assertEqual(off.property("label"), "Выключен")
         for other in others:  # первая в своей группе
             a, b = s.point(off, 0, 0), s.point(other, 0, 0)
@@ -236,9 +236,64 @@ class Ui(unittest.TestCase):
         from lume80 import settings
 
         s.backend.config.write_text('{"speed": "fast", "colors": ["red"], "background": 7, "paint": {"Q": "zz"}, "x": 1}')
-        self.assertEqual(settings.load(s.backend.config), settings.Settings())
+        self.assertEqual(settings.load(s.backend.config), settings.Settings(language="ru"))
         s.backend.config.write_text("{oops")
         self.assertEqual(settings.load(s.backend.config), settings.Settings())
+
+    # ------------------------------------------------------------ язык
+
+    def test_every_text_is_translated(self):
+        root = Path(__file__).resolve().parent.parent / "lume80"
+        words = json.loads((root / "lang/en.json").read_text())
+        used, russian = set(), re.compile("[А-Яа-яЁё]")
+        for path in root.glob("qml/*.qml"):
+            for number, line in enumerate(path.read_text().split("\n"), 1):
+                code = re.sub(r'//[^"]*$', "", line)
+                call = r'Lang\.t\(("(?:[^"\\]|\\.)*")\)'
+                used |= {json.loads(m) for m in re.findall(call, code)}
+                for left in re.findall(r'"[^"]*"', re.sub(call, "", code)):
+                    self.assertIsNone(russian.search(left), f"{path.name}:{number} без перевода: {left}")
+        for name in ("updates", "sensors", "palettes", "app"):
+            source = (root / f"{name}.py").read_text()
+            used |= set(re.findall(r'(?:CannotUpdate\(\s*|self\.error = |say\()"([^"]+)"', source))
+        from lume80.palettes import PALETTES
+        used |= {p.name for p in PALETTES}
+        self.assertEqual(used - set(words), set(), "нет перевода")
+        self.assertEqual(set(words) - used, set(), "лишние строки")
+        for source, text in words.items():
+            self.assertEqual(source.count("%1"), text.count("%1"), source)
+            if source != "Русский":
+                self.assertIsNone(russian.search(text), text)
+
+    def test_language_switches_at_once(self):
+        s = self.stand(win_size=(1080, 740))
+        russian = re.compile("[А-Яа-яЁё]")
+        s.click("settingsButton")
+        s.wait(200)
+        shot(s, "settings-two-columns")
+        s.click("language-en")
+        s.wait(200)
+        shot(s, "settings-en")
+        self.check_layout(s, "settings-en", overlaps=False)
+        for item in self.visible(s):
+            text = item.property("text")
+            if isinstance(text, str) and text != "Русский":
+                self.assertIsNone(russian.search(text), text)
+        self.assertEqual(s.backend.tr_("Выйти"), "Quit")
+        s.click("language-ru")
+        s.wait(100)
+        self.assertEqual(s.find("settingsButton").property("label"), "Настройки")
+
+    def test_old_settings_stay_russian_and_new_follow_the_system(self):
+        from lume80 import settings
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "config.json"
+            path.write_text('{"background": "rain"}')
+            self.assertEqual(settings.load(path).language, "ru")
+            path.unlink()
+            self.assertEqual(settings.load(path).language, "auto")
+            path.write_text('{"language": "en"}')
+            self.assertEqual(settings.load(path).language, "en")
 
     # ------------------------------------------------------------ рамка окна
 
@@ -295,7 +350,7 @@ class Ui(unittest.TestCase):
             ("access", {"connect": denied}, "Нет доступа"),
             ("firmware", {"port": FakePort(firmware=0x0130)}, "Прошивка 1.30"),
         ):
-            s = self.stand(on=True, win_size=(1020, 740), **kw)
+            s = self.stand(on=True, win_size=(1080, 740), **kw)
             s.wait(500)
             self.assertIn(words, s.find("status").property("text"))
             self.assertFalse(s.find("status").property("truncated"), name)
@@ -316,7 +371,7 @@ class Ui(unittest.TestCase):
                 self.assertEqual(cap > 0.5, case == "white", (theme, case, cap))
 
     def test_settings_fit_the_smallest_window(self):
-        s = self.stand(win_size=(1020, 740))
+        s = self.stand(win_size=(1080, 740))
         s.click("settingsButton")
         s.wait(200)
         self.check_layout(s, "settings", overlaps=False)
@@ -326,7 +381,7 @@ class Ui(unittest.TestCase):
             json.dumps({"tag_name": f"v{version}", "body": notes}).encode() if version else None)
 
     def test_update_is_offered_and_explained(self):
-        s = self.stand(win_size=(1020, 740))
+        s = self.stand(win_size=(1080, 740))
         self.offer(s, None)
         s.click("settingsButton")
         s.wait(200)
@@ -410,27 +465,12 @@ class Ui(unittest.TestCase):
         self.assertLessEqual(s.point(board, 0, 1).y(), s.point(deck, 0, 0).y())
         self.assertGreaterEqual(s.point(board, 0, 0).y(), 60)
 
-    def layout_at(self, *size):
-        for bg in ("flow", "paint"):
-            s = self.stand(win_size=size, on=True, background=bg, **({"theme": "light", "case": "white"} if bg == "paint" else {}))
+    def layout_at(self, size, language):
+        for bg, look in (("fire", {}), ("paint", {"theme": "light", "case": "white"})):
+            s = self.stand(win_size=size, on=True, background=bg, language=language, **look)
             s.wait(200)
-            shot(s, f"size-{size[0]}-{bg}")
-            self.check_layout(s, (size, bg))
-
-    def test_layout_smallest(self):
-        self.layout_at(1020, 740)
-
-    def test_layout_usual(self):
-        self.layout_at(1200, 850)
-
-    def test_layout_laptop(self):
-        self.layout_at(1366, 768)
-
-    def test_layout_full_hd(self):
-        self.layout_at(1920, 1040)
-
-    def test_layout_wide(self):
-        self.layout_at(2560, 1300)
+            shot(s, f"size-{size[0]}-{bg}-{language}")
+            self.check_layout(s, (size, bg, language))
 
     def test_text_contrast(self):
         def lum(c):
@@ -496,6 +536,13 @@ class Ui(unittest.TestCase):
         print(f"окно закрыто: {share * 100:.1f}% одного ядра, движок {s.engine.fps:.0f} кадров/с")
         self.assertGreater(s.engine.fps, 55)
         self.assertLess(share, 0.35)
+
+
+# Отдельный тест на каждый размер и язык: так они идут параллельно.
+for _size in ((1080, 740), (1200, 850), (1366, 768), (1920, 1040), (2560, 1300)):
+    for _language in ("ru", "en"):
+        setattr(Ui, f"test_layout_{_size[0]}_{_language}",
+                lambda self, size=_size, language=_language: self.layout_at(size, language))
 
 
 if __name__ == "__main__":

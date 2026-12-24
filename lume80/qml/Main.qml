@@ -6,7 +6,7 @@ ApplicationWindow {
     id: win
     width: 1200
     height: 850
-    minimumWidth: 1020
+    minimumWidth: 1080
     minimumHeight: 740
     title: "Lume80"
     color: "transparent"
@@ -27,7 +27,9 @@ ApplicationWindow {
     readonly property real side: 40
 
     onAsleepChanged: app.watch(!asleep)
-    Component.onCompleted: { Theme.dark = Qt.binding(() => app.dark); Theme.caseDark = Qt.binding(() => app.case === "black"); app.watch(!asleep) }
+    Component.onCompleted: {
+        Lang.words = Qt.binding(() => JSON.parse(app.words));
+        Theme.dark = Qt.binding(() => app.dark); Theme.caseDark = Qt.binding(() => app.case === "black"); app.watch(!asleep) }
 
     Connections {
         target: app
@@ -75,14 +77,14 @@ ApplicationWindow {
             font.weight: app.problem === "" ? Font.Normal : Font.Medium
             text: {
                 switch (app.problem) {
-                case "missing": return "WH80 не найдена. Подключи её кабелем и поставь переключатель связи в CBL.";
-                case "access": return "Нет доступа к клавиатуре. Переподключи кабель или загляни в «Вопросы» в README.";
-                case "silent": return "Клавиатура не отвечает. Пробую ещё раз каждые две секунды.";
-                case "firmware": return "Прошивка " + app.firmware + " ещё не проверена, поэтому живой свет на ней выключен.";
+                case "missing": return Lang.t("WH80 не найдена. Подключи её кабелем и поставь переключатель связи в CBL.");
+                case "access": return Lang.t("Нет доступа к клавиатуре. Переподключи кабель или загляни в «Вопросы» в README.");
+                case "silent": return Lang.t("Клавиатура не отвечает. Пробую ещё раз каждые две секунды.");
+                case "firmware": return Lang.t("Прошивка %1 ещё не проверена, поэтому живой свет на ней выключен.").arg(app.firmware);
                 }
-                if (!app.connected) return "Ищу клавиатуру";
-                return app.on ? "WH80 подключена, живой свет" + (app.fps > 0 ? ", " + app.fps + " кадров в секунду" : "")
-                              : "WH80 подключена, работает её собственная подсветка";
+                if (!app.connected) return Lang.t("Ищу клавиатуру");
+                if (!app.on) return Lang.t("WH80 подключена, работает её собственная подсветка");
+                return app.fps > 0 ? Lang.t("WH80 подключена, живой свет, %1 кадров в секунду").arg(app.fps) : Lang.t("WH80 подключена, живой свет");
             }
         }
         PushButton {
@@ -91,28 +93,28 @@ ApplicationWindow {
             anchors { right: gear.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
             visible: updates.version !== ""
             strong: true
-            label: "Обновление " + updates.version
+            label: Lang.t("Обновление %1").arg(updates.version)
             onClicked: news.opened ? news.close() : news.open()
         }
         PushButton {
             id: gear
             objectName: "settingsButton"
             anchors { right: buttons.left; rightMargin: 18; verticalCenter: parent.verticalCenter }
-            label: "Настройки"
+            label: Lang.t("Настройки")
             onClicked: settings.opened ? settings.close() : settings.open()
         }
         Row {
             id: buttons
             anchors { right: parent.right; rightMargin: -20; verticalCenter: parent.verticalCenter }
             spacing: 6
-            WindowButton { objectName: "minimize"; label: "Свернуть"; sign: "–"; onClicked: win.showMinimized() }
+            WindowButton { objectName: "minimize"; label: Lang.t("Свернуть"); sign: "–"; onClicked: win.showMinimized() }
             WindowButton {
                 objectName: "maximize"
-                label: win.full ? "Вернуть размер" : "Развернуть"
+                label: win.full ? Lang.t("Вернуть размер") : Lang.t("Развернуть")
                 sign: win.full ? "❐" : "□"
                 onClicked: win.toggleFull()
             }
-            WindowButton { objectName: "close"; label: "Закрыть"; sign: "×"; danger: true; onClicked: win.close() }
+            WindowButton { objectName: "close"; label: Lang.t("Закрыть"); sign: "×"; danger: true; onClicked: win.close() }
         }
     }
 
@@ -135,68 +137,66 @@ ApplicationWindow {
         // На широком экране миниатюры не растут бесконечно, место достаётся клавиатуре.
         width: Math.min(win.width - 2 * win.side, 1400)
         height: Math.max(backs.implicitHeight, palettes.implicitHeight, 204) + 38
-        readonly property real gap: 36
-        readonly property real tileGap: 12
-        // Пять одинаковых колонок миниатюр: три под фон, две под отклик.
-        readonly property real tile: (width - 200 - 196 - 3 * gap - 3 * tileGap) / 5
+        readonly property real gap: width < 1100 ? 28 : 36
+        readonly property real tileGap: 10
+        // Шесть одинаковых колонок миниатюр: три под фон, три под отклик.
+        readonly property real tile: (width - 200 - 190 - 3 * gap - 4 * tileGap) / 6
 
-        Column {
-            id: backs
+        component Tiles: Column {
+            id: tiles
+            property string title
+            property string kind
+            property string current
+            property var choices: []
+            signal picked(string id)
             width: deck.tile * 3 + deck.tileGap * 2
-            spacing: 12
-            Label { text: "Фон"; font { pixelSize: Theme.title; weight: Font.Medium } }
+            spacing: 10
+            Label { text: tiles.title; font { pixelSize: Theme.title; weight: Font.Medium } }
             Grid {
                 columns: 3
                 columnSpacing: deck.tileGap
-                rowSpacing: 8
+                rowSpacing: 6
                 Repeater {
-                    model: [
-                        { id: "flow", name: "Течение" }, { id: "rain", name: "Дождь" }, { id: "music", name: "Музыка" },
-                        { id: "load", name: "Нагрузка" }, { id: "still", name: "Ровный" }, { id: "paint", name: "Свои цвета" }
-                    ]
+                    model: tiles.choices
                     Tile {
                         required property var modelData
-                        objectName: "bg-" + modelData.id
+                        objectName: tiles.kind + "-" + modelData.id
                         width: deck.tile
                         label: modelData.name
-                        effect: "bg/" + modelData.id
+                        effect: modelData.id === "none" ? "" : tiles.kind + "/" + modelData.id
+                        sign: modelData.id === "none" ? Lang.t("ВЫКЛ") : ""
                         colors: app.colors
                         idle: win.asleep
-                        checked: app.background === modelData.id
-                        onClicked: app.background = modelData.id
+                        checked: tiles.current === modelData.id
+                        onClicked: tiles.picked(modelData.id)
                     }
                 }
             }
         }
-        Column {
+        Tiles {
+            id: backs
+            title: Lang.t("Фон")
+            kind: "bg"
+            current: app.background
+            onPicked: id => app.background = id
+            choices: [
+                { id: "flow", name: Lang.t("Течение") }, { id: "rain", name: Lang.t("Дождь") }, { id: "snow", name: Lang.t("Снег") },
+                { id: "fire", name: Lang.t("Огонь") }, { id: "music", name: Lang.t("Музыка") }, { id: "load", name: Lang.t("Нагрузка") },
+                { id: "still", name: Lang.t("Ровный") }, { id: "paint", name: Lang.t("Свои цвета") }
+            ]
+        }
+        Tiles {
             id: responses
             anchors { left: backs.right; leftMargin: deck.gap }
-            width: deck.tile * 2 + deck.tileGap
-            spacing: 12
-            Label { text: "Отклик на нажатия"; font { pixelSize: Theme.title; weight: Font.Medium } }
-            Grid {
-                columns: 2
-                columnSpacing: deck.tileGap
-                rowSpacing: 8
-                Repeater {
-                    model: [
-                        { id: "none", name: "Выключен" }, { id: "wave", name: "Волна" },
-                        { id: "flash", name: "Вспышка" }, { id: "trace", name: "След" }
-                    ]
-                    Tile {
-                        required property var modelData
-                        objectName: "re-" + modelData.id
-                        width: deck.tile
-                        label: modelData.name
-                        effect: modelData.id === "none" ? "" : "re/" + modelData.id
-                        sign: modelData.id === "none" ? "ВЫКЛ" : ""
-                        colors: app.colors
-                        idle: win.asleep
-                        checked: app.response === modelData.id
-                        onClicked: app.response = modelData.id
-                    }
-                }
-            }
+            title: Lang.t("Отклик на нажатия")
+            kind: "re"
+            current: app.response
+            onPicked: id => app.response = id
+            choices: [
+                { id: "none", name: Lang.t("Выключен") }, { id: "wave", name: Lang.t("Волна") }, { id: "flash", name: Lang.t("Вспышка") },
+                { id: "trace", name: Lang.t("След") }, { id: "pull", name: Lang.t("Магнит") }, { id: "sparks", name: Lang.t("Искры") },
+                { id: "boost", name: Lang.t("Разгон") }
+            ]
         }
 
         // Палитры или кисть, если выбраны свои цвета.
@@ -207,7 +207,7 @@ ApplicationWindow {
             anchors { left: responses.right; leftMargin: deck.gap }
             width: 200
             spacing: 12
-            Label { text: "Цвета"; font { pixelSize: Theme.title; weight: Font.Medium } }
+            Label { text: Lang.t("Цвета"); font { pixelSize: Theme.title; weight: Font.Medium } }
             Grid {
                 columns: 3
                 columnSpacing: 10
@@ -219,7 +219,7 @@ ApplicationWindow {
                         required property var modelData
                         objectName: "pal-" + modelData.id
                         width: 60; height: 52
-                        label: modelData.name
+                        label: Lang.t(modelData.name)
                         checked: app.palette === modelData.id
                         Accessible.role: Accessible.RadioButton
                         onClicked: app.usePalette(modelData.id)
@@ -251,7 +251,7 @@ ApplicationWindow {
                     Swatch {
                         required property int index
                         objectName: "stop-" + index
-                        label: "Цвет фона " + (index + 1)
+                        label: Lang.t("Цвет фона %1").arg(index + 1)
                         fill: app.colors[index]
                         onClicked: picker.show(this, index)
                     }
@@ -259,14 +259,14 @@ ApplicationWindow {
                 Item { width: 14; height: 1 }
                 Swatch {
                     objectName: "stop-3"
-                    label: "Цвет отклика"
+                    label: Lang.t("Цвет отклика")
                     fill: app.colors[3]
                     onClicked: picker.show(this, 3)
                 }
             }
             Label {
                 topPadding: -6
-                text: "Три цвета фона и цвет отклика"
+                text: Lang.t("Три цвета фона и цвет отклика")
                 color: Theme.soft
                 font.pixelSize: 13
             }
@@ -278,7 +278,7 @@ ApplicationWindow {
             anchors { left: responses.right; leftMargin: deck.gap }
             width: 200
             spacing: 12
-            Label { text: "Кисть"; font { pixelSize: Theme.title; weight: Font.Medium } }
+            Label { text: Lang.t("Кисть"); font { pixelSize: Theme.title; weight: Font.Medium } }
             Grid {
                 columns: 5
                 spacing: 7
@@ -287,7 +287,7 @@ ApplicationWindow {
                     Swatch {
                         required property string modelData
                         objectName: "brush-" + modelData.slice(1)
-                        label: "Цвет кисти " + modelData
+                        label: Lang.t("Цвет кисти %1").arg(modelData)
                         fill: modelData
                         checked: app.brush === modelData
                         onClicked: app.brush = modelData
@@ -295,7 +295,7 @@ ApplicationWindow {
                 }
                 Swatch {   // любой другой цвет
                     objectName: "brush-own"
-                    label: "Другой цвет кисти"
+                    label: Lang.t("Другой цвет кисти")
                     fill: app.brush
                     checked: picker.opened && picker.slot === 4
                     onClicked: picker.show(this, 4)
@@ -305,12 +305,12 @@ ApplicationWindow {
             }
             Row {
                 spacing: 8
-                PushButton { objectName: "fill"; label: "Залить всё"; onClicked: app.fillPaint() }
-                PushButton { objectName: "clear"; label: "Стереть"; onClicked: app.clearPaint() }
+                PushButton { objectName: "fill"; label: Lang.t("Залить всё"); onClicked: app.fillPaint() }
+                PushButton { objectName: "clear"; label: Lang.t("Стереть"); onClicked: app.clearPaint() }
             }
             PushButton {
                 objectName: "import"
-                label: "Взять с клавиатуры"
+                label: Lang.t("Взять с клавиатуры")
                 enabled: app.canImport
                 opacity: enabled ? 1 : 0.4
                 onClicked: app.importPaint()
@@ -320,18 +320,18 @@ ApplicationWindow {
         Column {
             id: sliders
             anchors.right: parent.right
-            width: 196
+            width: 190
             spacing: 12
-            Label { text: "Сила"; font { pixelSize: Theme.title; weight: Font.Medium } }
-            Slide { objectName: "brightness"; width: parent.width; label: "Яркость"; value: app.brightness; onMoved: v => app.brightness = v }
+            Label { text: Lang.t("Сила"); font { pixelSize: Theme.title; weight: Font.Medium } }
+            Slide { objectName: "brightness"; width: parent.width; label: Lang.t("Яркость"); value: app.brightness; onMoved: v => app.brightness = v }
             Slide {
-                objectName: "speed"; width: parent.width; label: "Скорость фона"
+                objectName: "speed"; width: parent.width; label: Lang.t("Скорость фона")
                 enabled: app.background !== "still" && app.background !== "paint"
                 value: app.speed; onMoved: v => app.speed = v
             }
             Slide {
                 objectName: "size"; width: parent.width
-                label: app.response === "trace" ? "Память следа" : "Размах отклика"
+                label: ({ trace: Lang.t("Память следа"), boost: Lang.t("Чуткость отклика"), pull: Lang.t("Сила магнита") })[app.response] ?? Lang.t("Размах отклика")
                 enabled: app.response !== "none"
                 value: app.size; onMoved: v => app.size = v
             }
@@ -344,20 +344,25 @@ ApplicationWindow {
             elide: Text.ElideRight
             color: Theme.soft
             text: {
-                if (app.background === "music" && app.audioError !== "") return app.audioError + ".";
+                if (app.background === "music" && app.audioError !== "") return Lang.t(app.audioError) + ".";
                 const bg = {
-                    flow: "Цвета палитры медленно переливаются по клавишам.",
-                    rain: "Капли падают от F-ряда к пробелу.",
-                    music: "Спектр того, что сейчас играет: басы слева, верха справа.",
-                    load: "Столбцы показывают загрузку потоков процессора.",
-                    still: "Переход цветов слева направо, без движения.",
-                    paint: "Веди мышью по клавишам на схеме. Правая кнопка стирает."
+                    flow: Lang.t("Цвета палитры медленно переливаются по клавишам."),
+                    rain: Lang.t("Капли падают от F-ряда к пробелу."),
+                    snow: Lang.t("Снежинки кружат и падают, внизу растёт сугроб."),
+                    fire: Lang.t("Языки пламени поднимаются от пробела. Цвет огня зависит от палитры."),
+                    music: Lang.t("Спектр того, что сейчас играет: басы слева, верха справа."),
+                    load: Lang.t("Столбцы показывают загрузку потоков процессора."),
+                    still: Lang.t("Переход цветов слева направо, без движения."),
+                    paint: Lang.t("Веди мышью по клавишам на схеме. Правая кнопка стирает.")
                 }[app.background];
                 const re = {
-                    wave: "От нажатой клавиши расходится кольцо.",
-                    flash: "Нажатая клавиша вспыхивает и гаснет.",
-                    trace: "Клавиши греются от нажатий и медленно остывают.",
-                    none: "Отклик выключен, нажатия программа не читает."
+                    wave: Lang.t("От нажатой клавиши расходится кольцо."),
+                    flash: Lang.t("Нажатая клавиша вспыхивает и гаснет."),
+                    trace: Lang.t("Клавиши греются от нажатий и медленно остывают."),
+                    pull: Lang.t("Клавиша стягивает к себе цвета фона, и они пружинят обратно."),
+                    sparks: Lang.t("Из-под клавиши разлетаются искры."),
+                    boost: Lang.t("Чем быстрее печатаешь, тем дальше расходится жар."),
+                    none: Lang.t("Отклик выключен, нажатия программа не читает.")
                 }[app.response];
                 return bg + " " + re;
             }
@@ -386,93 +391,101 @@ ApplicationWindow {
         parent: Overlay.overlay
         x: win.width - width - win.side
         y: header.height - 4
-        width: 380
-        padding: 20
+        width: 720
+        padding: 22
         focus: true
         background: Rectangle { radius: 12; color: Theme.room; border { width: 1; color: Theme.line } }
-        contentItem: Column {
-            spacing: 18
-            Repeater {
-                model: [
-                    { title: "Тема окна", key: "theme", options: [["auto", "Как в системе"], ["light", "Светлая"], ["dark", "Тёмная"]] },
-                    { title: "Клавиатура на схеме", key: "case", options: [["white", "Белая"], ["black", "Чёрная"]] }
-                ]
-                Column {
-                    id: group
-                    required property var modelData
-                    width: parent.width
-                    spacing: 8
-                    Label { text: group.modelData.title }
-                    Row {
+        contentItem: Row {
+            spacing: 36
+            Column {
+                width: (parent.width - 36) / 2
+                spacing: 18
+                Repeater {
+                    model: [
+                        { title: Lang.t("Язык"), key: "language", options: [["auto", Lang.t("Как в системе")], ["ru", Lang.t("Русский")], ["en", "English"]] },
+                        { title: Lang.t("Тема окна"), key: "theme", options: [["auto", Lang.t("Как в системе")], ["light", Lang.t("Светлая")], ["dark", Lang.t("Тёмная")]] },
+                        { title: Lang.t("Клавиатура на схеме"), key: "case", options: [["white", Lang.t("Белая")], ["black", Lang.t("Чёрная")]] }
+                    ]
+                    Column {
+                        id: group
+                        required property var modelData
+                        width: parent.width
                         spacing: 8
-                        Repeater {
-                            model: group.modelData.options
-                            PushButton {
-                                required property var modelData
-                                objectName: group.modelData.key + "-" + modelData[0]
-                                label: modelData[1]
-                                strong: app[group.modelData.key] === modelData[0]
-                                onClicked: app[group.modelData.key] = modelData[0]
+                        Label { text: group.modelData.title }
+                        Row {
+                            spacing: 8
+                            Repeater {
+                                model: group.modelData.options
+                                PushButton {
+                                    required property var modelData
+                                    objectName: group.modelData.key + "-" + modelData[0]
+                                    label: modelData[1]
+                                    strong: app[group.modelData.key] === modelData[0]
+                                    onClicked: app[group.modelData.key] = modelData[0]
+                                }
                             }
                         }
                     }
                 }
-            }
-            Switch {
-                objectName: "tray"; width: parent.width
-                label: "Светить, когда окно закрыто"
-                note: "Программа остаётся значком в трее."
-                checked: app.tray; onClicked: app.tray = !app.tray
-            }
-            Switch {
-                objectName: "autostart"; width: parent.width
-                label: "Запускать при входе в систему"
-                checked: app.autostart; onClicked: app.autostart = !app.autostart
-            }
-            Switch {
-                objectName: "menuEntry"; width: parent.width
-                visible: !app.packaged   // пакет сам ставит ярлык
-                label: "Показывать в меню приложений"
-                checked: app.menuEntry; onClicked: app.menuEntry = !app.menuEntry
-            }
-            Switch {
-                objectName: "updates"; width: parent.width
-                label: "Проверять обновления"
-                note: "Раз в день спрашивает GitHub, вышла ли новая версия."
-                checked: app.updates; onClicked: app.updates = !app.updates
-            }
-            Item {
-                width: parent.width
-                height: 34
                 Label {
-                    objectName: "updateState"
-                    anchors { left: parent.left; right: ask.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                    width: parent.width
                     wrapMode: Text.WordWrap
+                    lineHeight: 1.2
                     color: Theme.soft
-                    text: ({
-                        checking: "Проверяю",
-                        latest: "Lume80 " + app.version + ", новее пока нет",
-                        failed: "GitHub не ответил, попробуй позже"
-                    })[updates.state] ?? (updates.version ? "Вышла Lume80 " + updates.version : "Lume80 " + app.version)
-                }
-                PushButton {
-                    id: ask
-                    objectName: "checkNow"
-                    anchors.right: parent.right
-                    label: updates.version ? "Что нового" : "Проверить"
-                    enabled: updates.state !== "checking"
-                    opacity: enabled ? 1 : 0.5
-                    onClicked: if (updates.version) { settings.close(); news.open() } else updates.check()
+                    font.pixelSize: 13
+                    text: Lang.t("Живой свет хранится только в оперативной памяти клавиатуры. Её настройки, раскладку и прошивку %1 программа изменить не может.\n\nПередней полосой управляет сама клавиатура, на схеме видно её настоящее состояние.\n\nНажатия читаются только с WH80 и только ради отклика. Они нигде не сохраняются.").arg(app.firmware).replace("  ", " ")
                 }
             }
-            Rectangle { width: parent.width; height: 1; color: Theme.line }
-            Label {
-                width: parent.width
-                wrapMode: Text.WordWrap
-                lineHeight: 1.2
-                color: Theme.soft
-                font.pixelSize: 13
-                text: "Живой свет хранится только в оперативной памяти клавиатуры. Её настройки, раскладку и прошивку" + (app.firmware ? " " + app.firmware : "") + " программа изменить не может.\n\nПередней полосой управляет сама клавиатура, на схеме видно её настоящее состояние.\n\nНажатия читаются только с WH80 и только ради отклика. Они нигде не сохраняются."
+            Column {
+                width: (parent.width - 36) / 2
+                spacing: 18
+                Switch {
+                    objectName: "tray"; width: parent.width
+                    label: Lang.t("Светить, когда окно закрыто")
+                    note: Lang.t("Программа остаётся значком в трее.")
+                    checked: app.tray; onClicked: app.tray = !app.tray
+                }
+                Switch {
+                    objectName: "autostart"; width: parent.width
+                    label: Lang.t("Запускать при входе в систему")
+                    checked: app.autostart; onClicked: app.autostart = !app.autostart
+                }
+                Switch {
+                    objectName: "menuEntry"; width: parent.width
+                    visible: !app.packaged   // пакет сам ставит ярлык
+                    label: Lang.t("Показывать в меню приложений")
+                    checked: app.menuEntry; onClicked: app.menuEntry = !app.menuEntry
+                }
+                Switch {
+                    objectName: "updates"; width: parent.width
+                    label: Lang.t("Проверять обновления")
+                    note: Lang.t("Раз в день спрашивает GitHub, вышла ли новая версия.")
+                    checked: app.updates; onClicked: app.updates = !app.updates
+                }
+                Item {
+                    width: parent.width
+                    height: 34
+                    Label {
+                        objectName: "updateState"
+                        anchors { left: parent.left; right: ask.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                        wrapMode: Text.WordWrap
+                        color: Theme.soft
+                        text: ({
+                            checking: Lang.t("Проверяю"),
+                            latest: Lang.t("Lume80 %1, новее пока нет").arg(app.version),
+                            failed: Lang.t("GitHub не ответил, попробуй позже")
+                        })[updates.state] ?? (updates.version ? Lang.t("Вышла Lume80 %1").arg(updates.version) : "Lume80 " + app.version)
+                    }
+                    PushButton {
+                        id: ask
+                        objectName: "checkNow"
+                        anchors.right: parent.right
+                        label: updates.version ? Lang.t("Что нового") : Lang.t("Проверить")
+                        enabled: updates.state !== "checking"
+                        opacity: enabled ? 1 : 0.5
+                        onClicked: if (updates.version) { settings.close(); news.open() } else updates.check()
+                    }
+                }
             }
         }
     }
@@ -492,7 +505,7 @@ ApplicationWindow {
             spacing: 14
             Label {
                 width: parent.width
-                text: updates.state === "done" ? "Lume80 " + updates.version + " установлена" : "Вышла Lume80 " + updates.version
+                text: (updates.state === "done" ? Lang.t("Lume80 %1 установлена") : Lang.t("Вышла Lume80 %1")).arg(updates.version)
                 font { pixelSize: Theme.title; weight: Font.Medium }
             }
             Label {
@@ -502,7 +515,7 @@ ApplicationWindow {
                 maximumLineCount: 14
                 elide: Text.ElideRight
                 lineHeight: 1.2
-                text: updates.state === "done" ? "Перезапусти программу, чтобы она заработала. Настройки сохранятся." : updates.notes
+                text: updates.state === "done" ? Lang.t("Перезапусти программу, чтобы она заработала. Настройки сохранятся.") : updates.notes
                 visible: text !== ""
             }
             Label {
@@ -510,7 +523,7 @@ ApplicationWindow {
                 width: parent.width
                 wrapMode: Text.WordWrap
                 color: Theme.soft
-                text: updates.state === "working" ? "Скачиваю обновление" : updates.reason
+                text: updates.state === "working" ? Lang.t("Скачиваю обновление") : Lang.t(updates.reason)
                 visible: text !== ""
             }
             Row {
@@ -519,21 +532,21 @@ ApplicationWindow {
                     objectName: "installUpdate"
                     visible: updates.state === "ready" && updates.reason === ""
                     strong: true
-                    label: "Обновить"
+                    label: Lang.t("Обновить")
                     onClicked: updates.install()
                 }
                 PushButton {
                     objectName: "restart"
                     visible: updates.state === "done"
                     strong: true
-                    label: "Перезапустить"
+                    label: Lang.t("Перезапустить")
                     onClicked: updates.restart()
                 }
                 PushButton {
                     objectName: "releasePage"
                     visible: updates.state !== "done"
                     strong: updates.reason !== ""
-                    label: "Страница выпуска"
+                    label: Lang.t("Страница выпуска")
                     onClicked: updates.openPage()
                 }
             }

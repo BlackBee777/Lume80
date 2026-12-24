@@ -26,7 +26,7 @@ class Answer(unittest.TestCase):
 
     def test_good_release(self):
         r = self.read(tag_name="v1.20.3", body="### Новое\r\n* быстрее\r\n\r\n---\r\n\r\n### New")
-        self.assertEqual((r.version, r.tag, r.notes), ("1.20.3", "v1.20.3", "Новое\nбыстрее"))
+        self.assertEqual((r.version, r.tag, r.notes, r.notes_en), ("1.20.3", "v1.20.3", "Новое\nбыстрее", "New"))
         self.assertTrue(r.page.startswith("https://github.com/BlackBee777/Lume80/releases/tag/v1.20.3"))
 
     def test_anything_strange_is_refused(self):
@@ -49,9 +49,11 @@ class Files(unittest.TestCase):
             self.skipTest("установленная копия")
         self.assertIn(f"\npkgver={VERSION}\n", (root / "packaging/PKGBUILD").read_text())
         notes = (root / f"docs/releases/{VERSION}.md").read_text()
-        shown = read_release(json.dumps({"tag_name": f"v{VERSION}", "body": notes}).encode()).notes
-        self.assertLess(len(shown), 700, "в окне программы текст обрежется")
-        self.assertNotIn("Install", shown)
+        release = read_release(json.dumps({"tag_name": f"v{VERSION}", "body": notes}).encode())
+        for shown in (release.notes, release.notes_en):
+            self.assertTrue(0 < len(shown) < 700, "в окне программы текст обрежется")
+            self.assertNotIn("Install", shown)
+        self.assertNotRegex(release.notes_en, "[А-Яа-я]")
 
 
 class Install(unittest.TestCase):

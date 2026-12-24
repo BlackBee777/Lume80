@@ -26,5 +26,5 @@ mkdir -p "$here/shots" && export LUME80_SHOTS="$here/shots"
 python3 -m unittest test_core.Safety test_core.Layout test_core.Device test_core.Colors test_core.Sensors test_core.EngineRun
 python3 -m unittest test_ui.Ui.test_theme_and_keyboard_color_are_independent \
     test_ui.Ui.test_screen_shows_what_the_keyboard_gets test_ui.Ui.test_painting_by_mouse \
-    test_ui.Ui.test_layout_smallest test_ui.Ui.test_every_effect_can_be_chosen
+    test_ui.Ui.test_layout_1080_ru test_ui.Ui.test_layout_1080_en test_ui.Ui.test_every_effect_can_be_chosen
 echo "Пакет в порядке"

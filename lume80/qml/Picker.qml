@@ -117,7 +117,7 @@ Popup {
                 selectByMouse: true
                 maximumLength: 7
                 validator: RegularExpressionValidator { regularExpression: /#?[0-9A-Fa-f]{6}/ }
-                Accessible.name: "Код цвета"
+                Accessible.name: Lang.t("Код цвета")
                 background: Rectangle { radius: 7; color: Theme.plate; border { width: code.activeFocus ? 2 : 0; color: Theme.ink } }
                 onEditingFinished: {
                     const v = (text[0] === "#" ? text : "#" + text);

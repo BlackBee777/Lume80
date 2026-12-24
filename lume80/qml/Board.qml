@@ -141,12 +141,12 @@ Item {
             y: 0.02 * board.unit
             width: 1.72 * board.unit
             height: 0.96 * board.unit
-            label: board.live ? "Погасить живой свет" : "Зажечь живой свет"
+            label: board.live ? Lang.t("Погасить живой свет") : Lang.t("Зажечь живой свет")
             checked: board.live
             onClicked: app.on = !app.on
 
             Repeater {
-                model: [{ t: "ВКЛ", at: 0.17, on: true }, { t: "ВЫКЛ", at: 0.62, on: false }]
+                model: [{ t: Lang.t("ВКЛ"), at: 0.17, on: true }, { t: Lang.t("ВЫКЛ"), at: 0.62, on: false }]
                 DotText {
                     required property var modelData
                     x: 0.78 * board.unit
@@ -198,7 +198,7 @@ Item {
             activeFocusOnTab: true
             onActiveFocusChanged: keyFocus = activeFocus && !turn.pressed
             Accessible.role: Accessible.Dial
-            Accessible.name: "Яркость, " + Math.round(app.brightness * 100) + "%"
+            Accessible.name: Lang.t("Яркость") + ", " + Math.round(app.brightness * 100) + "%"
             function put(v) { app.brightness = Math.max(0, Math.min(1, v)) }
             Keys.onLeftPressed: put(app.brightness - 0.05)
             Keys.onRightPressed: put(app.brightness + 0.05)
@@ -264,7 +264,7 @@ Item {
         Label {
             id: reading
             anchors.centerIn: parent
-            text: "Яркость " + Math.round(app.brightness * 100) + "%"
+            text: Lang.t("Яркость") + " " + Math.round(app.brightness * 100) + "%"
             color: Theme.room
         }
     }

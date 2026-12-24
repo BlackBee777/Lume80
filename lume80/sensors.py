@@ -181,8 +181,8 @@ class Audio(Worker):
                 while not stop.is_set() and (chunk := proc.stdout.read(size)):
                     self.error = ""
                     self.bands = spectrum.feed(np.frombuffer(chunk[: len(chunk) // 4 * 4], "<f4"))
-            except OSError as e:
-                self.error = f"Не удалось послушать звук: {e.strerror}"
+            except OSError:
+                self.error = "Не удалось послушать звук, пробую ещё раз"
             finally:
                 if proc:
                     proc.terminate()

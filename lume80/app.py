@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import Property, QObject, Qt, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import Property, QLocale, QObject, Qt, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QAction, QColor, QGuiApplication, QIcon
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtQml import QQmlApplicationEngine
@@ -27,6 +27,7 @@ from .palettes import BY_ID, PALETTES, parse, ramp, to_hex
 
 ROOT = Path(__file__).resolve().parent.parent
 QML = Path(__file__).resolve().parent / "qml"
+WORDS = Path(__file__).resolve().parent / "lang/en.json"
 SOCKET = "lume80-single-instance"
 
 
@@ -57,8 +58,9 @@ class Shortcut:
         command = str(ROOT / "run.py").replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%")
         self.path.write_text(
             "[Desktop Entry]\nType=Application\n"
-            f"Name={APP_NAME}\nGenericName=Подсветка клавиатуры\n"
-            "Comment=Живая подсветка клавиатуры NuPhy WH80\n"
+            f"Name={APP_NAME}\nGenericName=Keyboard lighting\nGenericName[ru]=Подсветка клавиатуры\n"
+            "Comment=Live RGB lighting for the NuPhy WH80 keyboard\n"
+            "Comment[ru]=Живая подсветка клавиатуры NuPhy WH80\n"
             "Keywords=Lume;NuPhy;WH80;подсветка;клавиатура;keyboard;RGB;\n"
             f'Exec=python3 "{command}"{self.arguments}\nIcon={icon}\n'
             "Categories=Utility;\nTerminal=false\nStartupWMClass=lume80\n"
@@ -69,6 +71,7 @@ class Backend(QObject):
     changed = Signal()  # настройки
     status = Signal()  # состояние клавиатуры
     raiseWindow = Signal()
+    languageChanged = Signal()  # отдельно от changed: иначе весь текст пересобирался бы от ползунка
     frameReady = Signal()  # готова новая живая картинка
 
     def __init__(self, engine: Engine, config: Path, parent=None):
@@ -168,6 +171,32 @@ class Backend(QObject):
     brush = Property(str, *_setting(str, "brush"), notify=changed)
     theme = Property(str, *_setting(str, "theme"), notify=changed)
     case = Property(str, *_setting(str, "case"), notify=changed)
+    def _get_language(self):
+        return self.s.language
+
+    def _set_language(self, value):
+        if value != self.s.language:
+            self.s.language = value
+            self.s.clean()
+            self.save_later()
+            self.languageChanged.emit()
+            self.updater.changed.emit()  # у выпуска описание на двух языках
+
+    language = Property(str, _get_language, _set_language, notify=languageChanged)
+
+    @property
+    def english(self) -> bool:
+        if self.s.language == "auto":
+            return not any(name.startswith("ru") for name in QLocale.system().uiLanguages())
+        return self.s.language == "en"
+
+    @Property(str, notify=languageChanged)
+    def words(self) -> str:
+        return WORDS.read_text() if self.english else "{}"
+
+    def tr_(self, text: str) -> str:
+        return json.loads(self.words).get(text, text)
+
     updates = Property(bool, *_setting(bool, "updates"), notify=changed)
     tray = Property(bool, *_setting(bool, "tray"), notify=changed)
     palette = Property(str, lambda self: self.s.palette, notify=changed)
@@ -333,7 +362,7 @@ class Backend(QObject):
 def make_tray(app: QApplication, backend: Backend) -> QSystemTrayIcon:
     tray = QSystemTrayIcon(QIcon(art.app_icon(128)), app)
     menu = QMenu()
-    show, light, leave = QAction("Открыть окно", menu), QAction(menu), QAction("Выйти", menu)
+    show, light, leave = QAction(menu), QAction(menu), QAction(menu)
     show.triggered.connect(backend.raiseWindow)
     light.triggered.connect(lambda: setattr(backend, "on", not backend.on))
     leave.triggered.connect(app.quit)
@@ -342,10 +371,14 @@ def make_tray(app: QApplication, backend: Backend) -> QSystemTrayIcon:
     menu.addAction(leave)
 
     def refresh():
-        light.setText("Погасить живой свет" if backend.on else "Зажечь живой свет")
+        say = backend.tr_
+        show.setText(say("Открыть окно"))
+        leave.setText(say("Выйти"))
+        light.setText(say("Погасить живой свет") if backend.on else say("Зажечь живой свет"))
         tray.setVisible(backend.tray)
 
     backend.changed.connect(refresh)
+    backend.languageChanged.connect(refresh)
     refresh()
     tray.setToolTip(APP_NAME)
     tray.activated.connect(

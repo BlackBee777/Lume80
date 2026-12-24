@@ -40,7 +40,7 @@ class Stand:
         config = Path(_home.name) / "config/lume80" / f"{name}.json"
         self.backend, self.qml = build(self.engine, config)
         self.win = self.qml.rootObjects()[0]
-        for k, v in {"theme": "dark", "case": "black", **settings}.items():
+        for k, v in {"language": "ru", "theme": "dark", "case": "black", **settings}.items():
             setattr(self.backend, k, v)
         self.win.resize(*win_size)
         self.win.show()

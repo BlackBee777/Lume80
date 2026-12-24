@@ -33,6 +33,7 @@ class Settings:
     brush: str = "#FF1420"
     theme: str = "auto"  # окно: auto, light, dark
     case: str = "black"  # клавиатура на схеме: white, black
+    language: str = "auto"  # auto, ru, en
     tray: bool = True
     updates: bool = True  # раз в день спрашивать о новой версии
     checked: int = 0  # когда спрашивали в последний раз
@@ -55,6 +56,8 @@ class Settings:
             self.response = base.response
         if self.theme not in ("auto", "light", "dark"):
             self.theme = base.theme
+        if self.language not in ("auto", "ru", "en"):
+            self.language = base.language
         if self.case not in ("white", "black"):
             self.case = base.case
         good = {}
@@ -86,6 +89,8 @@ def load(path: Path) -> Settings:
     if not isinstance(raw, dict):
         return Settings()
     known = {f.name for f in fields(Settings)}
+    if raw and "language" not in raw:  # до версии 0.2.0 программа говорила только по-русски
+        raw["language"] = "ru"
     return Settings(**{k: v for k, v in raw.items() if k in known}).clean()
 
 

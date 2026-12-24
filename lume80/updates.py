@@ -32,6 +32,7 @@ DAY = 24 * 3600
 class Release:
     version: str
     notes: str
+    notes_en: str = ""
 
     @property
     def tag(self) -> str:
@@ -54,11 +55,10 @@ def read_release(payload: bytes) -> Release | None:
         found = re.fullmatch(r"v(\d{1,4}\.\d{1,4}\.\d{1,4})", data["tag_name"])
         if not found or data.get("draft") or data.get("prerelease"):
             return None
-        notes = data.get("body") or ""
-        # До черты текст на русском, после неё на английском.
-        notes = re.split(r"\r?\n-{3,}\r?\n", notes)[0]
-        notes = re.sub(r"[*`#]+ ?", "", notes).replace("\r", "").strip()
-        return Release(found[1], notes[:700])
+        # До черты текст на русском, после неё на английском, дальше таблица установки.
+        parts = re.split(r"\n-{3,}\n", (data.get("body") or "").replace("\r", ""))
+        parts = [re.sub(r"[*`#]+ ?", "", p.split("**Install")[0]).strip()[:700] for p in parts]
+        return Release(found[1], parts[0], parts[1] if len(parts) > 1 else parts[0])
     except (ValueError, KeyError, TypeError, AttributeError):
         return None
 
@@ -220,7 +220,9 @@ class Updates(QObject):
     state = Property(str, lambda self: self._state, notify=changed)
     reason = Property(str, lambda self: self._reason, notify=changed)
     version = Property(str, lambda self: self.release.version if self.release else "", notify=changed)
-    notes = Property(str, lambda self: self.release.notes if self.release else "", notify=changed)
+    notes = Property(
+        str, lambda self: (self.release.notes_en if self.backend.english else self.release.notes)
+        if self.release else "", notify=changed)
 
 
 def wait_for_exit(pid: int, seconds: float = 10) -> None:
