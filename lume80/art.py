@@ -209,6 +209,16 @@ def _caps(p: QPainter, u: float):
         p.restore()
 
 
+def legend_box(key: layout.Key) -> tuple[float, float, float, float]:
+    """Надпись на колпачке в единицах клавиши: x, y, шаг точек, ширина. Не выходит за площадку."""
+    x, y, right = SIDE + 0.07, TOP + 0.08, key.w - 2 * GAP - SIDE - 0.07
+    dots = dotfont.dots(key.legend)[1]
+    pitch = 0.026 if len(key.legend) > 3 else 0.031
+    if dots:
+        pitch = min(pitch, (right - x) / dots)
+    return x, y, pitch, dots * pitch
+
+
 def case_layer(w: int, h: int, dark: bool) -> QImage:
     return _sheet(w, h, Qt.GlobalColor.transparent, lambda p: _case(p, w / COLS, w, h, dark))
 
@@ -253,7 +263,8 @@ def relief_layer(w: int, h: int, dark: bool) -> QImage:
 
     def legends(p):
         for _, k, _, _ in _caps(p, u):
-            draw_dots(p, k.legend, 0.225 * u, 0.16 * u, (0.026 if len(k.legend) > 3 else 0.031) * u, white)
+            x, y, pitch, _ = legend_box(k)
+            draw_dots(p, k.legend, x * u, y * u, pitch * u, white)
 
     white, black = QColor("white"), Qt.GlobalColor.black
     low, high = _gray(_sheet(w, h, black, relief)), _gray(_sheet(w, h, white, relief))

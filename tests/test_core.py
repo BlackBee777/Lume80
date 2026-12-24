@@ -84,6 +84,30 @@ class Layout(unittest.TestCase):
         np.testing.assert_array_equal(layout.from_leds(layout.to_leds(rgb)), rgb)
 
 
+    def test_legends_stay_on_the_cap(self):
+        """HOME, PGUP и PGDN однажды вылезли за край площадки."""
+        for key in layout.KEYS:
+            x, y, pitch, width = art.legend_box(key)
+            self.assertGreaterEqual(x, art.SIDE + 0.06, key.name)
+            self.assertLessEqual(x + width, key.w - 2 * art.GAP - art.SIDE - 0.06, key.name)
+            self.assertLessEqual(y + 7 * pitch, 1 - 2 * art.GAP - art.BOTTOM - 0.04, key.name)
+            self.assertGreater(pitch, 0.02, key.name)  # и остались читаемыми
+
+    def test_legends_are_drawn_inside_the_cap(self):
+        """То же по готовой картинке: точки надписи лежат внутри площадки."""
+        w, h = 1116, 487
+        u = w / art.COLS
+        raw = art.relief_layer(w, h, False)
+        ink = np.frombuffer(raw.constBits(), np.uint8).reshape(h, raw.bytesPerLine() // 4, 4)[:, :w, 2] > 60
+        for key in layout.KEYS:
+            x0, y0 = (art.PAD + key.x + art.GAP) * u, (art.PAD + key.y + art.GAP) * u
+            ys, xs = np.nonzero(ink[int(y0) : int(y0 + 0.95 * u), int(x0) : int(x0 + (key.w - 0.05) * u)])
+            if key.legend:
+                self.assertGreater(len(xs), 5, key.name)
+                self.assertLess(xs.max(), (key.w - 0.05 - art.SIDE) * u, key.name)
+                self.assertGreater(xs.min(), art.SIDE * u, key.name)
+
+
 class Device(unittest.TestCase):
     def test_sends_only_what_changed(self):
         port = FakePort()
