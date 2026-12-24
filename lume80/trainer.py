@@ -55,6 +55,12 @@ def place(char: str, language: str) -> tuple[int, bool] | None:
     return (layout.INDEX[name], char != char.lower()) if name else None
 
 
+def without_caps(text: str, shift: bool) -> tuple[str, bool]:
+    """Какой была бы буква без Caps Lock и включён ли он: это видно по букве и Shift."""
+    plain = text.upper() if shift else text.lower()
+    return (plain, plain != text) if len(text) == len(plain) == 1 else (text, False)
+
+
 class Stage:
     """Общее для упражнений: круги от нажатий и вспышки ошибок."""
 
@@ -117,6 +123,7 @@ class Typing(Stage):
     """Печать строки. Ошибка не сдвигает строку, пока не нажата нужная клавиша."""
 
     LENGTH = 150
+    STUCK = 3  # столько промахов подряд на одном знаке, и окно подсказывает, чего ждёт строка
 
     def __init__(self, language: str, level: int, blind: bool, seed: int | None = None):
         super().__init__()
@@ -124,7 +131,8 @@ class Typing(Stage):
         self.text = compose(language, level, self.LENGTH, np.random.default_rng(seed))
         self.pos = self.errors = 0
         self.missed: Counter[str] = Counter()
-        self.wrong_here = self.wrong_layout = False
+        self.slips = 0  # промахи подряд на текущем знаке
+        self.wrong_layout = self.caps = False
         self.wrong: set[int] = set()
         self.began = self.ended = 0.0
 
@@ -135,6 +143,8 @@ class Typing(Stage):
     def press(self, key: int | None, text: str, now: float) -> None:
         if self.done or len(text) != 1 or not text.isprintable():
             return
+        if self.level < 3:  # заглавных в тексте нет: важна клавиша, а не Shift и Caps Lock
+            text = text.lower()
         want = self.text[self.pos]
         target = place(want, self.language)[0]
         if not self.began:
@@ -142,9 +152,11 @@ class Typing(Stage):
         if text == want or (want == "ё" and text == "е"):
             self.ring(target, GOOD, 0.2)  # короткое кольцо: длинные при быстрой печати сливались бы
             self.pos += 1
-            self.wrong_here = self.wrong_layout = False
+            self.slips, self.wrong_layout = 0, False
             if self.done:
                 self.ended = now
+            return
+        if self.wrong_layout and not text.isalpha():  # пробел и знаки о раскладке не говорят
             return
         # Клавиша верная, а знак чужой: включена другая раскладка. Это не промах.
         other = place(text, "en" if self.language == "ru" else "ru")
@@ -154,7 +166,7 @@ class Typing(Stage):
         self.errors += 1
         self.missed[want] += 1
         self.wrong.add(self.pos)
-        self.wrong_here = True
+        self.slips += 1
         hit = key if key is not None else (place(text, self.language) or (target,))[0]
         self.marks.append([hit, 0.0, BAD])
 
@@ -185,8 +197,10 @@ class Typing(Stage):
 
     def info(self, now: float) -> dict:
         return {
-            "text": self.text, "pos": self.pos, "wrong": sorted(self.wrong), "wrongHere": self.wrong_here,
-            "wrongLayout": self.wrong_layout, "started": self.began > 0, "done": self.done, "errors": self.errors,
+            "text": self.text, "pos": self.pos, "wrong": sorted(self.wrong), "wrongHere": self.slips > 0,
+            "wrongLayout": self.wrong_layout, "caps": self.caps,
+            "awaited": self.text[self.pos] if self.slips >= self.STUCK else "",
+            "started": self.began > 0, "done": self.done, "errors": self.errors,
             "speed": self.speed(now), "accuracy": self.accuracy(),
             "hard": " ".join(c if c != " " else "␣" for c, _ in self.missed.most_common(5)),
         }
@@ -398,9 +412,9 @@ class Trainer(QObject):
         self.backend.save_later()
         self.open("typing")
 
-    @Slot(int, str)
-    def key(self, code: int, text: str) -> None:
-        """Нажатие из окна: код клавиши (на 8 больше, чем в ядре) и напечатанный знак."""
+    @Slot(int, str, bool)
+    def key(self, code: int, text: str, shift: bool) -> None:
+        """Нажатие из окна: код клавиши (на 8 больше, чем в ядре), напечатанный знак и зажат ли Shift."""
         if self.stage is None:
             return
         index = BY_CODE.get(code - 8)
@@ -408,6 +422,8 @@ class Trainer(QObject):
             mistakes = getattr(self.stage, "errors", 0)
             if index is not None:
                 self.engine.depth[index] = 1.0
+            if isinstance(self.stage, Typing) and text.isalpha():
+                text, self.stage.caps = without_caps(text, shift)
             self.stage.press(index, text, time.monotonic())
             slip = getattr(self.stage, "errors", 0) > mistakes
         if slip:

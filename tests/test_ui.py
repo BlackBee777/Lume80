@@ -13,7 +13,10 @@ from pathlib import Path
 
 import numpy as np
 
-from uikit import QPoint, QPointF, Qt, QTest, Stand, app, messages
+from PySide6.QtCore import QEvent
+from PySide6.QtGui import QKeyEvent
+
+from uikit import QApplication, QPoint, QPointF, Qt, QTest, Stand, app, messages
 
 from lume80 import layout, protocol as p
 from lume80.fake import FakePort
@@ -291,7 +294,7 @@ class Ui(unittest.TestCase):
         s.click("text-en")
         s.click("level-0")
         self.assertEqual((t.stage.language, t.stage.level), ("en", 0))
-        t.key(0, "я")
+        t.key(0, "я", False)
         self.assertTrue(t.stage.wrong_layout)
         s.wait(50)
         self.assertIn("английскую", s.find("trainHint").property("text"))
@@ -300,6 +303,33 @@ class Ui(unittest.TestCase):
         s.wait(1400)
         self.assertEqual(int(s.engine.shown.max()), 0)  # вслепую клавиатура погашена
         self.assertEqual((s.backend.s.train_language, s.backend.s.train_level, s.backend.s.train_blind), ("en", 0, True))
+
+    def test_typing_with_caps_lock(self):
+        s = self.stand(train_language="ru", train_level=3, train_blind=True)
+        t = s.backend.trainer
+        s.click("trainButton")
+        s.wait(250)
+        t.stage.text = "Сильный хороший."
+        # Так приходят нажатия при включённом Caps Lock: с Shift строчная, без него заглавная.
+        press = lambda c, shift: QApplication.sendEvent(s.win, QKeyEvent(
+            QEvent.Type.KeyPress, 0, Qt.KeyboardModifier.ShiftModifier if shift else Qt.KeyboardModifier.NoModifier, c))
+        for c in t.stage.text[:9]:
+            press(c.swapcase(), c.isupper())
+        s.wait(80)
+        self.assertEqual((t.stage.pos, t.stage.errors), (9, 0))
+        self.assertIn("Caps Lock", s.find("trainHint").property("text"))
+        shot(s, "train-caps")
+        for c in "РШИЙ":  # пропустили букву и печатаем дальше
+            press(c, False)
+        s.wait(80)
+        self.assertEqual((t.stage.pos, t.stage.errors), (9, 4))
+        self.assertIn("«о»", s.find("trainHint").property("text"))
+        shot(s, "train-stuck")
+        t.stage.text, t.stage.pos, t.stage.slips = "Сильный хороший.", 0, 0
+        for c in "СИЛЬ":  # Caps Lock не заменяет Shift: заглавная требует Shift
+            press(c, False)
+        s.wait(80)
+        self.assertIn("заглавную «С»", s.find("trainHint").property("text"))
 
     def test_game_from_start_to_end(self):
         from lume80.trainer import BY_CODE
@@ -314,7 +344,7 @@ class Ui(unittest.TestCase):
         while not t.stage.over and time.monotonic() < end:
             if t.stage.target is not None:
                 want = t.stage.target if t.stage.score < 4 else next(k for k in t.stage.KEYS if k != t.stage.target)
-                t.key(codes[want], "")
+                t.key(codes[want], "", False)
             s.wait(15)
         s.wait(900)
         self.assertEqual((t.stage.score, t.stage.lives), (4, 0))

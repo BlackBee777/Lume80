@@ -15,7 +15,7 @@ from lume80 import layout
 from lume80.effects import Scene
 from lume80.palettes import PALETTES, Ramp
 from lume80.progress import RANKS, Progress, typing_points
-from lume80.trainer import BY_CODE, Catch, KeyTest, Typing, compose, place
+from lume80.trainer import BY_CODE, Catch, KeyTest, Typing, compose, place, without_caps
 
 K = layout.INDEX
 
@@ -79,7 +79,7 @@ class Print(unittest.TestCase):
     def test_mistake_does_not_move_the_text(self):
         t = Typing("en", 2, False, seed=1)
         t.press(K["Esc"], "7", 1.0)
-        self.assertEqual((t.pos, t.errors, t.wrong_here), (0, 1, True))
+        self.assertEqual((t.pos, t.errors, t.info(0)["wrongHere"]), (0, 1, True))
         for silent in ("", "\r", "\x1b", "ab"):
             t.press(K["Enter"], silent, 1.0)
         self.assertEqual((t.pos, t.errors), (0, 1))
@@ -87,10 +87,36 @@ class Print(unittest.TestCase):
     def test_wrong_layout_is_not_a_mistake(self):
         t = Typing("ru", 2, False, seed=1)
         t.press(K["G"], "g", 1.0)
+        t.press(K["Space"], " ", 1.0)  # пробел одинаков в обеих раскладках и подсказку не прячет
         self.assertTrue(t.wrong_layout)
         self.assertEqual(t.errors, 0)
         t.press(None, t.text[0], 1.1)
         self.assertFalse(t.wrong_layout)
+
+    def test_caps_lock_is_seen_through(self):
+        for text, shift, want in (
+            ("с", False, ("с", False)), ("С", True, ("С", False)),  # обычный набор
+            ("С", False, ("с", True)), ("с", True, ("С", True)),  # Caps Lock переворачивает буквы
+            ("Ё", False, ("ё", True)), ("C", False, ("c", True)),
+            ("7", False, ("7", False)), ("?", True, ("?", False)), (" ", True, (" ", False)), ("", False, ("", False)),
+        ):
+            self.assertEqual(without_caps(text, shift), want, (text, shift))
+
+    def test_case_matters_only_where_the_text_has_capitals(self):
+        for level, passed in ((0, 1), (1, 1), (2, 1), (3, 0)):
+            t = Typing("ru", level, False, seed=1)
+            t.text = "сильный"
+            t.press(K["C"], "С", 1.0)
+            self.assertEqual((t.pos, t.errors), (passed, 1 - passed), level)
+
+    def test_a_stuck_line_says_what_it_waits_for(self):
+        t = Typing("ru", 2, True, seed=1)
+        t.text = "сильный"
+        for n, c in enumerate("ильный"):  # первую букву пропустили, дальше всё верно, но мимо строки
+            self.assertEqual(t.info(0)["awaited"], "с" if n >= 3 else "")
+            t.press(place(c, "ru")[0], c, 1.0)
+        t.press(K["C"], "с", 1.0)
+        self.assertEqual((t.pos, t.info(0)["awaited"]), (1, ""))
 
     def test_light_shows_the_next_key_and_blind_hides_it(self):
         t, s = Typing("en", 2, False, seed=2), scene()
