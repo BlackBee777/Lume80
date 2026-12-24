@@ -1,8 +1,9 @@
 #!/bin/sh
-# Проверить установленный пакет на чистой системе: файлы, запуск, отрисовка.
+# Проверить установленный пакет на чистой системе: файлы, запуск, отрисовка. Нужен X-дисплей:
+# без экрана и без видеокарты Qt снимает чёрное окно, хотя рисует его правильно.
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
-export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi HOME="$(mktemp -d)" XDG_RUNTIME_DIR="$(mktemp -d)"
+export QT_QPA_PLATFORM=xcb HOME="$(mktemp -d)" XDG_RUNTIME_DIR="$(mktemp -d)"
 test -x /usr/bin/lume80
 test -f /usr/lib/udev/rules.d/70-lume80.rules
 test -f /usr/share/applications/lume80.desktop
@@ -21,6 +22,7 @@ cp -r "$here/tests" "$work/tests"
 cp /usr/share/lume80/run.py "$work/"
 mkdir -p "$work/lume80/shaders" && cp "$here"/lume80/shaders/*.frag "$work/lume80/shaders/"
 cd "$work/tests"
+mkdir -p "$here/shots" && export LUME80_SHOTS="$here/shots"
 python3 -m unittest test_core.Safety test_core.Layout test_core.Device test_core.Colors test_core.Sensors test_core.EngineRun
 python3 -m unittest test_ui.Ui.test_theme_and_keyboard_color_are_independent \
     test_ui.Ui.test_screen_shows_what_the_keyboard_gets test_ui.Ui.test_painting_by_mouse \

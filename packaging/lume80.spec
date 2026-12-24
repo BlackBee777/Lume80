@@ -10,8 +10,9 @@ Requires:       python3-pyside6
 Requires:       python3-numpy
 Requires:       qt6-qtdeclarative
 Requires:       hicolor-icon-theme
+Requires:       google-roboto-fonts
 Recommends:     pulseaudio-utils
-Recommends:     google-roboto-fonts
+Recommends:     qt6-qtwayland
 
 %description
 Typing ripples, a music spectrum, CPU load and per-key colours for the

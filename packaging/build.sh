@@ -27,8 +27,8 @@ Maintainer: BlackBee777 <BlackBee777@users.noreply.github.com>
 Section: utils
 Priority: optional
 Homepage: https://github.com/BlackBee777/Lume80
-Depends: python3 (>= 3.12), python3-numpy, python3-pyside6.qtcore, python3-pyside6.qtgui, python3-pyside6.qtnetwork, python3-pyside6.qtqml, python3-pyside6.qtquick, python3-pyside6.qtquickcontrols2, python3-pyside6.qtwidgets, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qtqml-workerscript, hicolor-icon-theme
-Recommends: pulseaudio-utils, fonts-roboto-unhinted
+Depends: python3 (>= 3.12), python3-numpy, python3-pyside6.qtcore, python3-pyside6.qtgui, python3-pyside6.qtnetwork, python3-pyside6.qtqml, python3-pyside6.qtquick, python3-pyside6.qtquickcontrols2, python3-pyside6.qtwidgets, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qtqml-workerscript, fonts-roboto-unhinted, hicolor-icon-theme
+Recommends: pulseaudio-utils, qt6-wayland
 Description: Live RGB lighting for the NuPhy WH80 keyboard
  Typing ripples, a music spectrum, CPU load and per-key colours, drawn live by
  the computer. Never writes to the keyboard's permanent memory.
