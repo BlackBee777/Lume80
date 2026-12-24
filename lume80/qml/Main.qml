@@ -42,6 +42,11 @@ ApplicationWindow {
             win.requestActivate();
         }
     }
+    // Щелчок по кнопке сначала закрывает окошко как «щелчок мимо», и без паузы оно открылось бы снова.
+    function toggle(popup) {
+        if (popup.opened) popup.close();
+        else if (Date.now() - popup.closedAt > 250) popup.open();
+    }
     function toggleFull() { full ? showNormal() : showMaximized() }
 
     // ------------------------------------------------------------ шапка
@@ -103,14 +108,14 @@ ApplicationWindow {
             visible: updates.version !== ""
             strong: true
             label: Lang.t("Обновление %1").arg(updates.version)
-            onClicked: news.opened ? news.close() : news.open()
+            onClicked: win.toggle(news)
         }
         PushButton {
             id: gear
             objectName: "settingsButton"
             anchors { right: buttons.left; rightMargin: 18; verticalCenter: parent.verticalCenter }
             label: Lang.t("Настройки")
-            onClicked: settings.opened ? settings.close() : settings.open()
+            onClicked: win.toggle(settings)
         }
         Row {
             id: buttons
@@ -385,7 +390,8 @@ ApplicationWindow {
     Training {
         objectName: "training"
         anchors.fill: deck
-        active: win.active && !settings.opened && !news.opened
+        active: win.active
+        covered: settings.opened || news.opened
     }
 
     Picker {
@@ -407,6 +413,8 @@ ApplicationWindow {
     Popup {
         id: settings
         objectName: "settings"
+        property real closedAt: 0
+        onClosed: closedAt = Date.now()
         parent: Overlay.overlay
         x: win.width - width - win.side
         y: header.height - 4
@@ -513,6 +521,8 @@ ApplicationWindow {
     Popup {
         id: news
         objectName: "news"
+        property real closedAt: 0
+        onClosed: closedAt = Date.now()
         parent: Overlay.overlay
         x: win.width - width - win.side
         y: header.height - 4

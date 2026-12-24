@@ -45,6 +45,9 @@ class Stand:
         self.win.resize(*win_size)
         self.win.show()
         QTest.qWaitForWindowExposed(self.win)
+        if app.platformName() == "xcb":  # без оконного менеджера окно само не становится активным
+            self.win.requestActivate()
+            QTest.qWaitForWindowActive(self.win, 2000)
         self.engine.start()
         self.wait(500)
 

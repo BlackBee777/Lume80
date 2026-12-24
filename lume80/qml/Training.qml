@@ -5,7 +5,8 @@ import "."
 FocusScope {
     id: training
     property bool open: trainer.mode !== ""
-    property bool active: true          // окно впереди и ничем не закрыто
+    property bool active: true          // окно впереди
+    property bool covered: false        // сверху открыто всплывающее окно
     property var info: trainer.info
     property var stats: trainer.stats
     readonly property string mode: trainer.mode
@@ -19,7 +20,8 @@ FocusScope {
     transform: Translate { y: (1 - training.opacity) * 14 }
     Behavior on opacity { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
 
-    function grab() { if (open && active) catcher.forceActiveFocus() }
+    function grab() { if (open && !covered) catcher.forceActiveFocus() }
+    onCoveredChanged: grab()
     onOpenChanged: grab()
     onActiveChanged: grab()
     onModeChanged: grab()

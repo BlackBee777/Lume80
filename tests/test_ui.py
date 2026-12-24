@@ -227,6 +227,14 @@ class Ui(unittest.TestCase):
         self.assertEqual(menu.path.read_text(), own)  # адрес пропал, ярлык починен
         menu.set(False, s.backend._icon)
 
+    def test_settings_button_opens_and_closes(self):
+        s = self.stand()
+        popup = s.win.findChild(object, "settings")
+        for expected in (True, False, True, False):
+            s.click("settingsButton")
+            s.wait(350)
+            self.assertEqual(popup.property("opened"), expected)
+
     def test_settings_survive_restart_and_garbage(self):
         s = self.stand(background="rain")
         s.click("pal-neon")
@@ -263,6 +271,12 @@ class Ui(unittest.TestCase):
         QTest.keyClick(s.win, Qt.Key.Key_Return)
         s.wait(100)
         self.assertFalse(t.stage.done)
+        s.click("settingsButton")  # всплывающее окно забирает клавиши и потом возвращает
+        s.wait(200)
+        s.click("settingsButton")
+        s.wait(300)
+        QTest.keyClick(s.win, t.stage.text[0])
+        self.assertEqual(t.stage.pos, 1)
         QTest.keyClick(s.win, Qt.Key.Key_Escape)
         s.wait(300)
         self.assertEqual(t.mode, "")
