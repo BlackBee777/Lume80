@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Lume80
+GenericName=Keyboard lighting
+GenericName[ru]=Подсветка клавиатуры
+Comment=Live RGB lighting for the NuPhy WH80 keyboard
+Comment[ru]=Живая подсветка клавиатуры NuPhy WH80
+Keywords=NuPhy;WH80;RGB;keyboard;подсветка;клавиатура;
+Exec=lume80
+Icon=lume80
+Categories=Utility;
+Terminal=false
+StartupWMClass=lume80

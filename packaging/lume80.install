@@ -1,0 +1,10 @@
+post_install() {
+  if [ -d /run/udev ] && command -v udevadm >/dev/null; then
+    udevadm control --reload || :
+    udevadm trigger --subsystem-match=hidraw --action=change || :
+  fi
+}
+
+post_upgrade() {
+  post_install
+}

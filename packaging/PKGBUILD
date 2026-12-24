@@ -1,0 +1,17 @@
+# Maintainer: BlackBee777 <https://github.com/BlackBee777>
+pkgname=lume80
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Live RGB lighting for the NuPhy WH80 keyboard"
+arch=(any)
+url="https://github.com/BlackBee777/Lume80"
+license=(GPL-3.0-only MIT)
+depends=(python pyside6 python-numpy qt6-declarative hicolor-icon-theme)
+optdepends=('libpulse: music effect' 'ttf-roboto: interface font')
+install=lume80.install
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=(SKIP)
+
+package() {
+  "$srcdir/Lume80-$pkgver/packaging/install.sh" "$pkgdir"
+}

@@ -1,0 +1,98 @@
+# Собирает пакеты и проверяет их на чистых системах. По метке vX.Y.Z готовит выпуск.
+name: packages
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: rpm, image: "fedora:latest", prepare: "dnf -y -q install rpm-build" }
+          - { kind: deb, image: "debian:trixie", prepare: "true" }
+          - { kind: arch, image: "archlinux:latest", prepare: "pacman -Syu --noconfirm --needed base-devel" }
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: ${{ matrix.prepare }}
+      - name: Собрать
+        run: |
+          if [ "${{ matrix.kind }}" = arch ]; then  # makepkg не работает от root
+            useradd -m builder && chown -R builder . && su builder -c "packaging/build.sh arch"
+          else
+            packaging/build.sh ${{ matrix.kind }}
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.kind }}
+          path: dist/*
+          if-no-files-found: error
+
+  check:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Fedora, kind: rpm, image: "fedora:latest" }
+          - { name: Debian 13, kind: deb, image: "debian:trixie" }
+          - { name: Ubuntu 26.04, kind: deb, image: "ubuntu:26.04" }
+          - { name: Arch, kind: arch, image: "archlinux:latest" }
+          - { name: CachyOS, kind: arch, image: "cachyos/cachyos:latest" }
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: "${{ matrix.kind }}", path: dist }
+      - name: Поставить пакет как обычный человек
+        run: |
+          case ${{ matrix.kind }} in
+          rpm) dnf -y -q install ./dist/*.rpm ;;
+          deb) export DEBIAN_FRONTEND=noninteractive; apt-get -qq update; apt-get -qq -y install ./dist/*.deb ;;
+          arch) pacman -Syu --noconfirm; pacman -U --noconfirm dist/*.pkg.tar.zst ;;
+          esac
+      - name: Поставить всё для проверки
+        run: |
+          case ${{ matrix.kind }} in
+          rpm) dnf -y -q install xorg-x11-server-Xvfb mesa-dri-drivers mesa-libGL mesa-libEGL git desktop-file-utils ;;
+          deb) apt-get -qq -y install xvfb xauth libgl1-mesa-dri libglx-mesa0 git desktop-file-utils ;;
+          arch) pacman -S --noconfirm --needed xorg-server-xvfb xorg-xauth mesa git desktop-file-utils ;;
+          esac
+      - run: xvfb-run -a packaging/check.sh
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - name: Выпустить
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && sha256sum * > SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag \
+            --title "Lume80 ${GITHUB_REF_NAME#v}" --notes-file "docs/releases/${GITHUB_REF_NAME#v}.md"

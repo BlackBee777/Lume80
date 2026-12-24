@@ -1,0 +1,2 @@
+# Доступ к NuPhy WH80 для того, кто сидит за компьютером.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="19f5", ATTRS{idProduct}=="a011", TAG+="uaccess"
