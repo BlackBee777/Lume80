@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Проверка на настоящей WH80, около 20 секунд. Нажатия только считаются, какие именно, не выводится."""
+"""Проверка на настоящей WH80, около 25 секунд. Нажатия только считаются, какие именно, не выводится."""
 
 import sys
 import time
@@ -47,9 +47,15 @@ e.presses.take = counting
 e.on, e.watching, e.brightness = True, True, 1.0
 e.start()
 bad = []
-for name in ("flow", "rain", "music", "load", "still"):
-    e.background = name
-    time.sleep(2.2)
+rng = np.random.default_rng(2)
+for name, response in (
+    ("flow", "pull"), ("rain", "sparks"), ("fire", "boost"), ("snow", "wave"),
+    ("music", "flash"), ("load", "trace"), ("still", "wave"),
+):
+    e.background, e.response = name, response
+    for _ in range(17):  # восемь «нажатий» в секунду, как при быстрой печати
+        e.poke(int(rng.integers(83)))
+        time.sleep(0.12)
     note = ""
     if name == "music":
         note = f", звук: {'слышно' if e.audio.bands.max() > 0.05 else 'тишина'} {e.audio.error}"

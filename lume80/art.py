@@ -310,7 +310,8 @@ class Preview:
         self._clock = 0.0
         self.rgb = np.zeros((108, 3))
         # Разгон до характерной картинки: в покое миниатюра стоит именно на ней.
-        for _ in range({"wave": 12, "flash": 4, "trace": 130}.get(self.response, 30)):
+        warm = {"wave": 12, "flash": 4, "trace": 130, "pull": 7, "boost": 40, "sparks": 9, "snow": 900, "fire": 40}
+        for _ in range(warm.get(name, 30)):
             self.step()
 
     def step(self, dt: float = 0.033):
@@ -330,9 +331,11 @@ class Preview:
                 at = 0.12 + n * 0.75
                 if (before - at) // 2.25 != (t - at) // 2.25:
                     s.hits = [spot]
+            if self.response == "boost" and t % 2.25 < 1.3:  # разгону нужна быстрая печать
+                s.hits = [44] if int(t * 14) != int(before * 14) else []
         under = self._bg.draw(s)
         if self.response:
-            under = under * 0.2
+            under = under * {"pull": 0.85, "boost": 0.4}.get(self.response, 0.2)
         self.rgb = np.clip(self._re.draw(s, under), 0, 1)
 
     def _letters(self) -> np.ndarray:

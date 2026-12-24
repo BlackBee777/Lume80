@@ -140,7 +140,10 @@ class Engine:
             if self._mix >= 1:
                 self._old_bg = None
         out = self._re.draw(s, out)
-        self._level += ((1.0 if on else 0.0) - self._level) * effects.ease(9, dt)
+        goal = 1.0 if on else 0.0
+        self._level += (goal - self._level) * effects.ease(9, dt)
+        if abs(goal - self._level) < 0.003:  # не ползти к цели бесконечно
+            self._level = goal
         return np.clip(out * self._level * (0.06 + 0.94 * brightness), 0, 1)
 
     # ------------------------------------------------------------ клавиатура

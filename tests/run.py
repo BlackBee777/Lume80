@@ -2,6 +2,7 @@
 """Все проверки сразу: независимые части идут параллельно, замер нагрузки отдельно, в тишине."""
 
 import os
+import re
 import subprocess
 import sys
 import time
@@ -28,13 +29,16 @@ sys.path.insert(0, str(HERE))
 start = time.monotonic()
 every = list(names(unittest.defaultTestLoader.discover(str(HERE))))
 core = [n for n in every if not n.startswith("test_ui") and n not in ALONE]
-jobs = [core] + [[n] for n in every if n.startswith("test_ui") and n not in ALONE]
+by_class = [[n for n in core if n.rsplit(".", 1)[0] == c] for c in sorted({n.rsplit(".", 1)[0] for n in core})]
+jobs = by_class + [[n] for n in every if n.startswith("test_ui") and n not in ALONE]
 with ThreadPoolExecutor(min(8, (os.cpu_count() or 2) // 2)) as pool:
-    results = list(pool.map(run, jobs))
+    results = list(pool.map(run, sorted(jobs, key=lambda j: j[0].startswith("test_ui"))))
 results += [run([n]) for n in sorted(ALONE)]
 bad = [r for r in results if r[0]]
 for _, ids, text in bad:
     print("=" * 70, *ids[:3], text[-2500:], sep="\n")
+if bad:
+    print("УПАЛО:", *(re.findall(r"^(?:FAIL|ERROR): (\w+)", " \n".join(t for *_, t in bad), re.M)))
 for _, ids, text in results:
     if ids[0] in ALONE:
         print("\n".join(line for line in text.splitlines() if "ядра" in line))

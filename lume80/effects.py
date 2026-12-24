@@ -96,6 +96,80 @@ class Rain:
         return out + (s.ramp.spark - out) * (0.8 * tip)[:, None]
 
 
+class Fire:
+    """Языки пламени растут от пробела к F-ряду."""
+
+    def __init__(self, seed: int = 11):
+        self.grid = np.random.default_rng(seed).random((32, 32))
+        self.t = 3.0
+
+    def noise(self, x, y) -> np.ndarray:
+        """Гладкий шум 0..1, повторяется каждые 32 клетки."""
+        ix, iy = np.floor(x).astype(int), np.floor(y).astype(int)
+        fx, fy = x - ix, y - iy
+        fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+        g = self.grid
+        top = g[iy % 32, ix % 32] * (1 - fx) + g[iy % 32, (ix + 1) % 32] * fx
+        low = g[(iy + 1) % 32, ix % 32] * (1 - fx) + g[(iy + 1) % 32, (ix + 1) % 32] * fx
+        return top * (1 - fy) + low * fy
+
+    def draw(self, s: Scene) -> np.ndarray:
+        self.t += s.dt * (0.5 + 1.9 * s.speed)
+        up = (s.height - s.y) / s.height
+        # Высота языков меняется вдоль клавиатуры, сами языки бегут вверх и рвутся.
+        tall = 0.44 + 0.62 * self.noise(s.x * 0.42 + 5, np.full_like(s.x, self.t * 0.9))
+        lick = self.noise(s.x * 0.85, s.y * 0.62 + self.t * 3.1)
+        tear = self.noise(s.x * 1.7 + 9, s.y * 1.3 + self.t * 5.3)
+        heat = np.clip(1.22 - up / tall + 1.05 * (lick - 0.5) + 0.45 * (tear - 0.5), 0, 1)
+        out = s.ramp.line(heat**0.8) * (0.035 + 0.965 * smooth(0.02, 0.62, heat))[:, None]
+        core = smooth(0.9, 1.0, heat) * (1 - smooth(0.1, 0.5, up))
+        return out + (s.ramp.spark - out) * (0.32 * core)[:, None]
+
+
+class Snow:
+    """Снежинки кружат и падают, внизу растёт и подтаивает сугроб."""
+
+    COUNT = 15
+
+    def __init__(self, seed: int = 24):
+        self.rng = np.random.default_rng(seed)
+        self.x = self.rng.uniform(0, 17.25, self.COUNT)
+        self.y = self.rng.uniform(-3, 6, self.COUNT)
+        self.pace = self.rng.uniform(0.75, 1.3, self.COUNT)
+        self.sway = self.rng.uniform(0, 6.28, self.COUNT)
+        self.drift = np.zeros(35)  # высота сугроба через каждые полклавиши
+        self.t = 0.0
+
+    def draw(self, s: Scene) -> np.ndarray:
+        self.t += s.dt
+        at = np.linspace(0, s.width, len(self.drift))
+        self.y += s.dt * self.pace * (0.45 + 3.2 * s.speed)
+        x = self.x + 0.55 * np.sin(self.t * 1.1 * self.pace + self.sway)
+        ground = s.height - np.interp(x, at, self.drift)
+        landed = self.y > ground - 0.25
+        for i in np.flatnonzero(landed):
+            self.drift += 0.34 * np.exp(-(((at - x[i]) / 0.8) ** 2))
+        n = int(landed.sum())
+        if n:
+            self.x[landed] = self.rng.uniform(0, s.width, n)
+            self.y[landed] = self.rng.uniform(-1.6, -0.6, n)
+            self.pace[landed] = self.rng.uniform(0.75, 1.3, n)
+        # Сугроб оседает и тает тем быстрее, чем он выше, поэтому не засыпает всё.
+        k = ease(0.8, s.dt)
+        side = np.pad(self.drift, 1, mode="edge")
+        self.drift += ((side[:-2] + side[2:]) / 2 - self.drift) * k
+        self.drift = np.clip(self.drift - s.dt * (0.012 + 0.05 * self.drift**2) * (0.4 + 2 * s.speed), 0, 2.6)
+
+        sky = s.ramp.line(0.1 + 0.25 * s.y / s.height) * 0.13
+        fx, fy = (s.x[:, None] - x) / 0.5, (s.y[:, None] - self.y) / 0.52
+        flake = np.clip(np.exp(-(fx**2 + fy**2)).max(1), 0, 1)
+        depth = np.interp(s.x, at, self.drift) - (s.height - s.y)
+        pile = smooth(-0.55, 0.15, depth)
+        white = s.ramp.line(np.full_like(s.x, 0.92)) * 0.35 + s.ramp.spark * 0.65
+        out = sky + (white * 0.8 - sky) * pile[:, None]
+        return out + (s.ramp.spark - out) * (flake * (1 - 0.7 * pile))[:, None]
+
+
 class Bars:
     """Общая часть «Музыки» и «Нагрузки»: столбцы, растущие от пробела к F-ряду."""
 
@@ -153,6 +227,8 @@ class Paint:
 BACKGROUNDS = {
     "flow": Flow,
     "rain": Rain,
+    "fire": Fire,
+    "snow": Snow,
     "music": Music,
     "load": Load,
     "still": Still,
@@ -236,4 +312,114 @@ class Trace:
         return under + (hot - under) * smooth(0.0, 0.4, h)
 
 
-RESPONSES = {"none": Quiet, "wave": Wave, "flash": Flash, "trace": Trace}
+class Pull:
+    """Клавиша стягивает к себе цвета фона, потом они пружинят обратно."""
+
+    LIMIT, LIFE = 10, 1.7
+
+    def __init__(self):
+        self.src: list[list[float]] = []  # x, y, возраст
+
+    def draw(self, s: Scene, under: np.ndarray) -> np.ndarray:
+        for p in self.src:
+            p[2] += s.dt
+        for i in s.hits:
+            self.src.append([float(s.x[i]), float(s.y[i]), 0.0])
+        self.src = [p for p in self.src if p[2] < self.LIFE][-self.LIMIT :]
+        if not self.src:
+            return under
+        reach = 1.5 + 3.2 * s.size
+        sx, sy = s.x.copy(), s.y.copy()
+        gain, near = np.ones(len(s.x)), np.zeros(len(s.x))
+        for cx, cy, age in self.src:
+            end = min(1.0, (self.LIFE - age) / 0.3)
+            force = (1 - np.exp(-22 * age)) * np.exp(-2.6 * age) * np.cos(6.2 * age) * end
+            dx, dy = s.x - cx, s.y - cy
+            d = np.hypot(dx, dy) + 1e-6
+            shift = 1.5 * force * reach * (d / reach) * np.exp(-d / reach)
+            sx += dx / d * shift
+            sy += dy / d * shift
+            gain *= 1 + force * (0.9 * np.exp(-((d / 0.9) ** 2)) - 0.72 * np.exp(-(((d - reach) / (0.45 * reach)) ** 2)))
+            near = np.maximum(near, max(force, 0.0) * np.exp(-((d / 0.8) ** 2)))
+        # Цвет берём из сдвинутой точки. Разность двух размытий не мутит фон там, где тихо.
+        moved = self.sample(s, under, sx, sy) - self.sample(s, under, s.x, s.y)
+        out = np.clip((under + moved) * np.clip(gain, 0.05, 2.0)[:, None], 0, 1)
+        return out + (s.ramp.spark - out) * (0.45 * near)[:, None]
+
+    @staticmethod
+    def sample(s: Scene, colors: np.ndarray, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+        w = np.exp(-((x[:, None] - s.x) ** 2 + (y[:, None] - s.y) ** 2) / 0.42) + 1e-9
+        return (w / w.sum(1, keepdims=True)) @ colors
+
+
+class Boost:
+    """Чем быстрее печатаешь, тем дальше от рук расходится жар."""
+
+    def __init__(self):
+        self.level = self.target = 0.0
+        self.cx, self.cy = 7.5, 3.6
+        self.beat = 0.0
+
+    def draw(self, s: Scene, under: np.ndarray) -> np.ndarray:
+        for i in s.hits:
+            # Разгоняться тем труднее, чем уже горячее.
+            self.target += (0.025 + 0.07 * s.size) * (1.05 - self.target)
+            self.cx += (float(s.x[i]) - self.cx) * 0.22
+            self.cy += (float(s.y[i]) - self.cy) * 0.22
+            self.beat = 1.0
+        self.target *= np.exp(-s.dt * 0.3)
+        self.beat *= np.exp(-s.dt * 9)
+        self.level += (self.target - self.level) * ease(7, s.dt)
+        level = float(np.clip(self.level, 0, 1))
+        d = np.hypot((s.x - self.cx) * 0.8, s.y - self.cy)
+        front = level * 17
+        hot = 1 - smooth(front - 3.4, front + 0.4, d) if level > 0.004 else np.zeros(len(s.x))
+        heat = np.clip(hot * (0.35 + 0.75 * level) * (1 - 0.4 * d / 17), 0, 1)
+        color = s.ramp.line(0.45 + 0.55 * heat)
+        color = color + (s.ramp.spark - color) * (smooth(0.62, 1.05, heat) * 0.8)[:, None]
+        rest = under * (0.55 + 0.45 * level)
+        k = np.clip(heat * (1.15 + 0.35 * self.beat), 0, 1)[:, None]
+        return rest + (color - rest) * k
+
+
+class Sparks:
+    """Из-под клавиши разлетаются искры, остывают и гаснут."""
+
+    LIMIT = 140
+
+    def __init__(self, seed: int = 5):
+        self.rng = np.random.default_rng(seed)
+        self.p = np.zeros((0, 6))  # x, y, скорость x, скорость y, возраст, срок
+
+    def draw(self, s: Scene, under: np.ndarray) -> np.ndarray:
+        p = self.p
+        p[:, 2:4] *= np.exp(-s.dt * 2.6)
+        p[:, 3] += 9 * s.dt  # искры тяжелее воздуха
+        p[:, :2] += p[:, 2:4] * s.dt
+        p[:, 4] += s.dt
+        born = []
+        for i in s.hits:
+            n = 5 + int(round(5 * s.size))
+            turn = self.rng.uniform(0, 6.283) + np.arange(n) * 6.283 / n + self.rng.uniform(-0.3, 0.3, n)
+            pace = self.rng.uniform(0.55, 1.0, n) * (7 + 15 * s.size)
+            born.append(np.column_stack([
+                np.full(n, s.x[i]), np.full(n, s.y[i]), np.cos(turn) * pace, np.sin(turn) * pace * 0.75 - 1.5,
+                np.zeros(n), self.rng.uniform(0.5, 1.15, n)]))
+        p = np.vstack([p, *born]) if born else p
+        self.p = p = p[p[:, 4] < p[:, 5]][-self.LIMIT :]
+        if not len(p):
+            return under
+        life = 1 - p[:, 4] / p[:, 5]
+        near = np.exp(-(((s.x[:, None] - p[:, 0]) / 0.58) ** 2 + ((s.y[:, None] - p[:, 1]) / 0.6) ** 2)) * life**0.5
+        best = near.argmax(1)
+        bright = near[np.arange(len(s.x)), best]
+        age = life[best]
+        color = s.ramp.line(0.35 + 0.65 * age)
+        color = color + (s.ramp.spark - color) * smooth(0.45, 0.9, age)[:, None]
+        return under + (color - under) * np.clip(bright * 1.15, 0, 1)[:, None]
+
+
+RESPONSES = {
+    "none": Quiet, "wave": Wave, "flash": Flash, "trace": Trace,
+    "pull": Pull, "boost": Boost, "sparks": Sparks,
+}

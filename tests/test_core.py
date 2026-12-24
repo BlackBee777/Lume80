@@ -158,6 +158,71 @@ class Effects(unittest.TestCase):
         self.assertGreater(seen, 0.3)
         self.assertEqual(w.src, [])
 
+    def test_fire_burns_from_below(self):
+        s, f = self.scene(speed=0.5), effects.Fire()
+        frames = np.stack([f.draw(s).max(1) for _ in range(300)])
+        rows = [frames[:, np.isclose(layout.Y, y)].mean() for y in sorted(set(layout.Y))]
+        self.assertGreater(rows[-1], 0.85)
+        self.assertLess(rows[0], 0.45)
+        # Самый низ чуть другого цвета, поэтому сравниваем пять верхних рядов.
+        self.assertEqual(rows[:5], sorted(rows[:5]))
+
+    def test_snow_piles_up_but_never_buries_the_keyboard(self):
+        for speed in (0.0, 0.5, 1.0):
+            s, sn = self.scene(speed=speed), effects.Snow()
+            deepest = 0.0
+            for _ in range(6000):  # больше трёх минут
+                s.dt = 1 / 30
+                sn.draw(s)
+                deepest = max(deepest, float(sn.drift.max()))
+            self.assertTrue(0.3 < sn.drift.mean() < 2.0, (speed, sn.drift.mean()))
+            self.assertLess(deepest, 2.7, speed)
+
+    def test_pull_gathers_colors_and_lets_them_go(self):
+        s, pull = self.scene(size=0.6), effects.Pull()
+        bg = effects.Still().draw(s)
+        g = layout.INDEX["G"]
+        s.hits = [g]
+        for i in range(10):
+            out = pull.draw(s, bg)
+            s.hits = []
+        self.assertGreater(np.abs(out - bg).max(), 0.15)
+        for _ in range(150):
+            out = pull.draw(s, bg)
+        np.testing.assert_allclose(out, bg)
+
+    def test_boost_needs_speed(self):
+        def after(per_second, seconds=5.0):
+            s, b = self.scene(size=0.5), effects.Boost()
+            rest = np.full((83, 3), 0.1)
+            for i in range(int(seconds * 60)):
+                s.hits = [40] if int(i * per_second / 60) != int((i - 1) * per_second / 60) else []
+                out = b.draw(s, rest)
+            for _ in range(60 * 25):
+                s.hits = []
+                calm = b.draw(s, rest)
+            self.assertLess(calm.max(), 0.12)
+            return float(out.mean())
+
+        slow, normal, fast = after(1), after(5), after(12)
+        self.assertLess(slow + 0.05, normal)
+        self.assertLess(normal + 0.05, fast)
+
+    def test_sparks_fly_and_die(self):
+        s, sp = self.scene(size=1.0), effects.Sparks()
+        black = np.zeros((83, 3))
+        s.hits = [layout.INDEX["G"]]
+        reached = np.zeros(83)
+        for _ in range(80):
+            reached = np.maximum(reached, sp.draw(s, black).max(1))
+            s.hits = []
+        self.assertGreater(int((reached > 0.3).sum()), 8)
+        self.assertEqual(len(sp.p), 0)
+        s.hits = list(range(83))
+        for _ in range(5):
+            sp.draw(s, black)
+        self.assertLessEqual(len(sp.p), sp.LIMIT)
+
     def test_trace_cools_down(self):
         s, tr = self.scene(size=0.0), effects.Trace()
         a, black = layout.INDEX["A"], np.zeros((83, 3))
@@ -300,6 +365,18 @@ class EngineRun(unittest.TestCase):
         before = port.commands.count(p.SHOW_FRAME)
         self.run_for(e, 10, t)
         self.assertTrue(20 <= port.commands.count(p.SHOW_FRAME) - before <= 30)
+
+    def test_light_settles_exactly(self):
+        for step in range(30):  # разная частота кадров, как под нагрузкой
+            e = self.make(FakePort())
+            e.on, e.background, e.response = True, "still", "none"
+            dt = 1 / 60 * (1 + step * 0.03)
+            for i in range(int(0.9 / dt)):
+                e.tick(dt, i * dt)
+            calm = e.shown.copy()
+            for _ in range(60):
+                e.tick(dt, 1.0)
+                np.testing.assert_array_equal(e.shown, calm)
 
     def test_window_rests_when_nothing_changes(self):
         class DarkStrip(FakePort):
