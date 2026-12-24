@@ -17,7 +17,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-PARTS = ["hero-dark", "hero-light", "window-dark", "window-light", "tiles", "caps"]
+PARTS = ["hero-dark", "hero-light", "window-ru-dark", "window-ru-light", "window-en-dark", "window-en-light",
+         "train-ru-dark", "train-ru-light", "train-en-dark", "train-en-light", "tiles", "caps"]
 SCREEN = "lume80-shots"
 
 if os.environ.get("WAYLAND_DISPLAY") != SCREEN:  # первый запуск: поднять экран и раздать работу
@@ -33,8 +34,11 @@ if os.environ.get("WAYLAND_DISPLAY") != SCREEN:  # первый запуск: п
                 break
             time.sleep(0.1)
         env = {**os.environ, "WAYLAND_DISPLAY": SCREEN, "QT_QPA_PLATFORM": "wayland", "QT_SCALE_FACTOR": "1.5"}
-        jobs = [subprocess.Popen([sys.executable, __file__, part], env=env) for part in sys.argv[1:] or PARTS]
-        code = max(job.wait(110) for job in jobs)
+        parts = sys.argv[1:] or PARTS
+        alone = [p for p in parts if p.startswith(("window", "train"))]  # окну нужен фокус, поэтому по одному
+        jobs = [subprocess.Popen([sys.executable, __file__, p], env=env) for p in parts if p not in alone]
+        code = max([subprocess.run([sys.executable, __file__, p], env=env, timeout=30).returncode for p in alone] or [0])
+        code = max([code, *(job.wait(110) for job in jobs)])
     finally:
         kwin.terminate()
         kwin.wait()
@@ -135,10 +139,11 @@ def hero(theme):
     animate(f"hero-{theme}", frames, quality=60)
 
 
-def window(theme):
+def window(language, theme):
     s = Scene()
-    backend, qml = build(s.engine, Path(_home.name) / f"window-{theme}.json")
+    backend, qml = build(s.engine, Path(_home.name) / f"window-{language}-{theme}.json")
     win = qml.rootObjects()[0]
+    backend.language = language
     backend.theme, backend.case = theme, "black" if theme == "dark" else "white"
     backend.on, backend.background, backend.response = True, "flow", "wave"
     backend.usePalette("neon" if theme == "dark" else "sunset")
@@ -151,7 +156,43 @@ def window(theme):
             s.engine.poke(layout.INDEX["J"])
         s.tick()
     wait(200)
-    still(f"window-{theme}", pil(win.grabWindow()))
+    still(f"window-{language}-{theme}", pil(win.grabWindow()))
+
+
+def train(language, theme):
+    from lume80.trainer import GOOD, Typing, place
+
+    s = Scene()
+    backend, qml = build(s.engine, Path(_home.name) / f"train-{language}-{theme}.json")
+    win = qml.rootObjects()[0]
+    backend.language = language
+    backend.theme, backend.case = theme, "black" if theme == "dark" else "white"
+    backend.usePalette("ice")
+    win.resize(1200, 850)
+    win.show()
+    win.requestActivate()
+    for i, points in enumerate((92, 104, 98, 117, 125, 121, 138, 146, 141, 158, 167, 163, 181, 190, 204)):
+        backend.trainer.progress.add("typing", points, points)
+    backend.trainer.open("typing")
+    stage = Typing(language, 2, False, seed=8)
+    backend.trainer._put(stage)
+    wait(500)
+    for _ in range(40):
+        s.tick()
+    now = time.monotonic() - 14
+    for n in range(47):  # печатаем часть текста, одна ошибка по дороге
+        if n == 21:
+            stage.press(layout.INDEX["Q"], "7", now)
+        stage.press(place(stage.text[n], language)[0], stage.text[n], now)
+        now += 14 / 47
+    stage.rings, stage.marks = [], []  # набранное разом слилось бы в сплошной свет
+    backend.trainer.refresh()
+    wait(900)
+    stage.ring(layout.INDEX["Space"], GOOD, 0.2)
+    for _ in range(3):
+        s.tick()
+    wait(60)
+    still(f"train-{language}-{theme}", pil(win.grabWindow()))
 
 
 def dots(rgb, w=540, h=204, frame=(20, 22)):
@@ -173,9 +214,10 @@ def dots(rgb, w=540, h=204, frame=(20, 22)):
 
 
 TILES = {
-    ("bg", "flow"): "neon", ("bg", "rain"): "ice", ("bg", "music"): "stripe",
-    ("bg", "load"): "mint", ("bg", "still"): "sunset", ("bg", "paint"): "neon",
+    ("bg", "flow"): "neon", ("bg", "rain"): "mint", ("bg", "snow"): "ice", ("bg", "fire"): "stripe",
+    ("bg", "music"): "sunset", ("bg", "load"): "mint", ("bg", "still"): "sunset", ("bg", "paint"): "neon",
     ("re", "wave"): "ice", ("re", "flash"): "sunset", ("re", "trace"): "stripe",
+    ("re", "pull"): "neon", ("re", "sparks"): "stripe", ("re", "boost"): "stripe",
 }
 
 
@@ -245,7 +287,7 @@ def main():
                     for theme in ("dark", "light"):
                         cap(lang, i, theme)
         else:
-            {"hero": hero, "window": window}[name.split("-")[0]](name.split("-")[1])
+            {"hero": hero, "window": window, "train": train}[name.split("-")[0]](*name.split("-")[1:])
 
 
 main()

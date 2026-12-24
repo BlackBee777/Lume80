@@ -10,6 +10,7 @@ Window {
     flags: Qt.FramelessWindowHint
     property bool dark: true
     property var glow: [0, 0, 0, 0, 0, 0]
+    Component.onCompleted: Lang.words = { "ВКЛ": "ON", "ВЫКЛ": "OFF" }   // одна картинка на оба языка
     onDarkChanged: { Theme.dark = dark; Theme.caseDark = dark }
 
     Row {

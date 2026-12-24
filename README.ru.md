@@ -28,8 +28,8 @@
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/window-dark.webp">
-  <img src="docs/img/window-light.webp" width="880" alt="Окно Lume80 со схемой NuPhy WH80, выбором фона, отклика и цветов">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/window-ru-dark.webp">
+  <img src="docs/img/window-ru-light.webp" width="880" alt="Окно Lume80 со схемой NuPhy WH80, выбором фона, отклика и цветов">
 </picture>
 </p>
 
@@ -39,18 +39,20 @@
 
 <table>
   <tr>
-    <td width="33%" align="center" valign="top"><img src="docs/img/bg-flow.webp" width="260" alt="Течение"><br><b>Течение</b><br>цвета медленно переливаются</td>
-    <td width="33%" align="center" valign="top"><img src="docs/img/bg-rain.webp" width="260" alt="Дождь"><br><b>Дождь</b><br>капли падают от F-ряда к пробелу</td>
-    <td width="33%" align="center" valign="top"><img src="docs/img/bg-music.webp" width="260" alt="Музыка"><br><b>Музыка</b><br>басы слева, верха справа</td>
+    <td width="25%" align="center" valign="top"><img src="docs/img/bg-flow.webp" width="190" alt="Течение"><br><b>Течение</b><br>цвета медленно переливаются</td>
+    <td width="25%" align="center" valign="top"><img src="docs/img/bg-rain.webp" width="190" alt="Дождь"><br><b>Дождь</b><br>капли падают к пробелу</td>
+    <td width="25%" align="center" valign="top"><img src="docs/img/bg-snow.webp" width="190" alt="Снег"><br><b>Снег</b><br>внизу растёт сугроб</td>
+    <td width="25%" align="center" valign="top"><img src="docs/img/bg-fire.webp" width="190" alt="Огонь"><br><b>Огонь</b><br>пламя поднимается от пробела</td>
   </tr>
   <tr>
-    <td width="33%" align="center" valign="top"><img src="docs/img/bg-load.webp" width="260" alt="Нагрузка"><br><b>Нагрузка</b><br>столбец на каждый поток процессора</td>
-    <td width="33%" align="center" valign="top"><img src="docs/img/bg-still.webp" width="260" alt="Ровный"><br><b>Ровный</b><br>переход цветов без движения</td>
-    <td width="33%" align="center" valign="top"><img src="docs/img/bg-paint.webp" width="260" alt="Свои цвета"><br><b>Свои цвета</b><br>красишь клавиши мышью на схеме</td>
+    <td width="25%" align="center" valign="top"><img src="docs/img/bg-music.webp" width="190" alt="Музыка"><br><b>Музыка</b><br>басы слева, верха справа</td>
+    <td width="25%" align="center" valign="top"><img src="docs/img/bg-load.webp" width="190" alt="Нагрузка"><br><b>Нагрузка</b><br>столбец на поток процессора</td>
+    <td width="25%" align="center" valign="top"><img src="docs/img/bg-still.webp" width="190" alt="Ровный"><br><b>Ровный</b><br>переход без движения</td>
+    <td width="25%" align="center" valign="top"><img src="docs/img/bg-paint.webp" width="190" alt="Свои цвета"><br><b>Свои цвета</b><br>красишь клавиши мышью</td>
   </tr>
 </table>
 
-**Отклик на нажатия.** Его можно и выключить, тогда программа не читает нажатия совсем.
+**Отклик на нажатия.** Его можно и выключить, тогда нажатия с клавиатуры читает только открытая «Проверка клавиш».
 
 <table>
   <tr>
@@ -58,9 +60,31 @@
     <td width="33%" align="center" valign="top"><img src="docs/img/re-flash.webp" width="260" alt="Вспышка"><br><b>Вспышка</b><br>клавиша вспыхивает и гаснет</td>
     <td width="33%" align="center" valign="top"><img src="docs/img/re-trace.webp" width="260" alt="След"><br><b>След</b><br>клавиши греются и остывают</td>
   </tr>
+  <tr>
+    <td width="33%" align="center" valign="top"><img src="docs/img/re-pull.webp" width="260" alt="Магнит"><br><b>Магнит</b><br>клавиша стягивает к себе цвета</td>
+    <td width="33%" align="center" valign="top"><img src="docs/img/re-sparks.webp" width="260" alt="Искры"><br><b>Искры</b><br>из-под клавиши летят искры</td>
+    <td width="33%" align="center" valign="top"><img src="docs/img/re-boost.webp" width="260" alt="Разгон"><br><b>Разгон</b><br>чем быстрее печатаешь, тем жарче</td>
+  </tr>
 </table>
 
 Цвета: шесть готовых палитр, и любой цвет в них можно заменить своим.
+
+## Тренировка
+
+Клавиатура сама подсказывает, куда нажимать.
+
+- **Печать.** Следующая клавиша светится. Четыре уровня, от домашнего ряда до текста со знаками, на русском и английском. В режиме «Вслепую» клавиатура гаснет и вспыхивает только на ошибке.
+- **Поймай клавишу.** Игра на реакцию: успей нажать клавишу, пока она не погасла. Каждая следующая гаснет быстрее.
+- **Проверка клавиш.** Нажми все по очереди и увидишь, какие не сработали.
+
+У печати и игры свой личный рейтинг со званиями, рекорд и график последних результатов. Они хранятся только на твоём компьютере.
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/train-ru-dark.webp">
+  <img src="docs/img/train-ru-light.webp" width="880" alt="Тренировка печати в Lume80: текст, рейтинг и светящаяся следующая клавиша">
+</picture>
+</p>
 
 ## Установка
 
@@ -113,7 +137,7 @@ sudo udevadm control --reload
 | `0xDD` | показывает кадр | только оперативную память, кадр гаснет сам |
 
 - **Незнакомая прошивка.** На ней программа не светит, только читает и говорит об этом.
-- **Нажатия.** Читаются только с WH80, только ради отклика, нигде не сохраняются.
+- **Нажатия.** Читаются только с WH80, ради отклика и проверки клавиш, и нигде не сохраняются. Тренировка записывает только итоги: скорость, точность и дату.
 - **Музыка.** Программа слушает то, что играет в наушниках или колонках, а не микрофон. Записи нет.
 - **Сеть.** Раз в день программа спрашивает GitHub, вышла ли новая версия, и ничего о тебе не передаёт. Это выключается в настройках. Сама она не обновляется, только по кнопке.
 

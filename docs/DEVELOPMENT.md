@@ -14,13 +14,18 @@ Comments in the code are in Russian.
 | `lume80/effects.py` | backgrounds and key responses |
 | `lume80/engine.py` | 60 frames per second, connection, smooth transitions |
 | `lume80/sensors.py` | key presses, sound, CPU load |
+| `lume80/trainer.py`, `lume80/progress.py`, `lume80/words.py` | training, rating and words |
 | `lume80/app.py`, `lume80/qml/` | the window |
 | `lume80/art.py`, `lume80/shaders/` | the keyboard drawing: Python prepares layers, the GPU combines them |
 | `lume80/fake.py` | a fake WH80 for tests and the demo |
 
 ## Adding an effect
 
-A background is a class with a `draw(scene)` method in `effects.py` that returns key colours from 0 to 1. A response also receives the finished background. Add the class to `BACKGROUNDS` or `RESPONSES` and a tile to `Main.qml`; the tests check its limits by themselves.
+A background is a class with a `draw(scene)` method in `effects.py` that returns key colours from 0 to 1. A response also receives the finished background. Add the class to `BACKGROUNDS` or `RESPONSES` a tile to `Main.qml`, and its name and hint to `lume80/lang/en.json`. The tests check its limits by themselves.
+
+## Texts
+
+Texts in the code are Russian and wrapped in `Lang.t("…")` in QML. The English translation is in `lume80/lang/en.json`; a test tells you if a line is missing there.
 
 ## Rules learned the hard way
 

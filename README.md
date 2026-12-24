@@ -28,12 +28,12 @@
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/window-dark.webp">
-  <img src="docs/img/window-light.webp" width="880" alt="Lume80 window with a NuPhy WH80 layout, backgrounds, key response and colours">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/window-en-dark.webp">
+  <img src="docs/img/window-en-light.webp" width="880" alt="Lume80 window with a NuPhy WH80 layout, backgrounds, key response and colours">
 </picture>
 </p>
 
-The interface is in Russian for now.
+The interface speaks English and Russian.
 
 ## Effects
 
@@ -41,18 +41,20 @@ Pick a background and a key response separately and combine them any way you lik
 
 <table>
   <tr>
-    <td width="33%" align="center" valign="top"><img src="docs/img/bg-flow.webp" width="260" alt="Flow"><br><b>Flow</b><br>colours drift slowly</td>
-    <td width="33%" align="center" valign="top"><img src="docs/img/bg-rain.webp" width="260" alt="Rain"><br><b>Rain</b><br>drops fall from the F row to the space bar</td>
-    <td width="33%" align="center" valign="top"><img src="docs/img/bg-music.webp" width="260" alt="Music"><br><b>Music</b><br>bass on the left, treble on the right</td>
+    <td width="25%" align="center" valign="top"><img src="docs/img/bg-flow.webp" width="190" alt="Flow"><br><b>Flow</b><br>colours drift slowly</td>
+    <td width="25%" align="center" valign="top"><img src="docs/img/bg-rain.webp" width="190" alt="Rain"><br><b>Rain</b><br>drops fall to the space bar</td>
+    <td width="25%" align="center" valign="top"><img src="docs/img/bg-snow.webp" width="190" alt="Snow"><br><b>Snow</b><br>snow piles up at the bottom</td>
+    <td width="25%" align="center" valign="top"><img src="docs/img/bg-fire.webp" width="190" alt="Fire"><br><b>Fire</b><br>flames rise from the space bar</td>
   </tr>
   <tr>
-    <td width="33%" align="center" valign="top"><img src="docs/img/bg-load.webp" width="260" alt="Load"><br><b>Load</b><br>a column for every CPU thread</td>
-    <td width="33%" align="center" valign="top"><img src="docs/img/bg-still.webp" width="260" alt="Still"><br><b>Still</b><br>a gradient that doesn't move</td>
-    <td width="33%" align="center" valign="top"><img src="docs/img/bg-paint.webp" width="260" alt="Your colours"><br><b>Your colours</b><br>paint the keys with the mouse</td>
+    <td width="25%" align="center" valign="top"><img src="docs/img/bg-music.webp" width="190" alt="Music"><br><b>Music</b><br>bass left, treble right</td>
+    <td width="25%" align="center" valign="top"><img src="docs/img/bg-load.webp" width="190" alt="Load"><br><b>Load</b><br>a column per CPU thread</td>
+    <td width="25%" align="center" valign="top"><img src="docs/img/bg-still.webp" width="190" alt="Still"><br><b>Still</b><br>a gradient that doesn't move</td>
+    <td width="25%" align="center" valign="top"><img src="docs/img/bg-paint.webp" width="190" alt="Paint"><br><b>Paint</b><br>colour the keys with the mouse</td>
   </tr>
 </table>
 
-**Key response.** You can also turn it off, and then Lume80 doesn't read key presses at all.
+**Key response.** You can also turn it off, and then only an open Key check reads presses from the keyboard.
 
 <table>
   <tr>
@@ -60,9 +62,31 @@ Pick a background and a key response separately and combine them any way you lik
     <td width="33%" align="center" valign="top"><img src="docs/img/re-flash.webp" width="260" alt="Flash"><br><b>Flash</b><br>the key lights up and fades</td>
     <td width="33%" align="center" valign="top"><img src="docs/img/re-trace.webp" width="260" alt="Trace"><br><b>Trace</b><br>keys heat up and cool down</td>
   </tr>
+  <tr>
+    <td width="33%" align="center" valign="top"><img src="docs/img/re-pull.webp" width="260" alt="Magnet"><br><b>Magnet</b><br>the key pulls colours in</td>
+    <td width="33%" align="center" valign="top"><img src="docs/img/re-sparks.webp" width="260" alt="Sparks"><br><b>Sparks</b><br>sparks fly from under the key</td>
+    <td width="33%" align="center" valign="top"><img src="docs/img/re-boost.webp" width="260" alt="Boost"><br><b>Boost</b><br>the faster you type, the hotter</td>
+  </tr>
 </table>
 
 Colours: six ready palettes, and you can replace any colour in them.
+
+## Training
+
+The keyboard itself shows you where to press.
+
+- **Typing.** The next key is lit. Four levels, from the home row to text with punctuation, in English and Russian. In Blind mode the keyboard goes dark and flashes only on a mistake.
+- **Catch the key.** A reaction game: press the lit key before it goes out. Each one fades faster.
+- **Key check.** Press every key in turn and see which ones didn't work.
+
+Typing and the game each have a personal rating with ranks, a best result and a chart of recent runs. They are stored only on your computer.
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/train-en-dark.webp">
+  <img src="docs/img/train-en-light.webp" width="880" alt="Typing practice in Lume80: the text, your rating and the next key lit">
+</picture>
+</p>
 
 ## Install
 
@@ -115,7 +139,7 @@ Lume80 can send only five commands to the keyboard. Everything else is refused b
 | `0xDD` | shows a frame | only working memory, the frame fades by itself |
 
 - **Unknown firmware.** Lume80 won't light it, it only reads and tells you so.
-- **Key presses.** Read only from the WH80, only for the key response, and never stored.
+- **Key presses.** Read only from the WH80, for the key response and the key check, and never stored. Training saves only results: speed, accuracy and date.
 - **Music.** It listens to what plays in your headphones or speakers, not to the microphone. Nothing is recorded.
 - **Network.** Once a day it asks GitHub whether a new version is out and sends nothing about you. You can turn this off in the settings. It never updates by itself, only when you press the button.
 
