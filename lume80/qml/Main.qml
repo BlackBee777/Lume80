@@ -69,7 +69,7 @@ ApplicationWindow {
         Label {
             id: statusText
             objectName: "status"
-            anchors { left: logo.right; leftMargin: 28; right: gear.left; rightMargin: 20; verticalCenter: parent.verticalCenter }
+            anchors { left: logo.right; leftMargin: 28; right: fresh.visible ? fresh.left : gear.left; rightMargin: 20; verticalCenter: parent.verticalCenter }
             elide: Text.ElideRight
             color: app.problem === "" ? Theme.soft : Theme.ink
             font.weight: app.problem === "" ? Font.Normal : Font.Medium
@@ -84,6 +84,15 @@ ApplicationWindow {
                 return app.on ? "WH80 подключена, живой свет" + (app.fps > 0 ? ", " + app.fps + " кадров в секунду" : "")
                               : "WH80 подключена, работает её собственная подсветка";
             }
+        }
+        PushButton {
+            id: fresh
+            objectName: "updateButton"
+            anchors { right: gear.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+            visible: updates.version !== ""
+            strong: true
+            label: "Обновление " + updates.version
+            onClicked: news.opened ? news.close() : news.open()
         }
         PushButton {
             id: gear
@@ -422,18 +431,112 @@ ApplicationWindow {
             }
             Switch {
                 objectName: "menuEntry"; width: parent.width
+                visible: !app.packaged   // пакет сам ставит ярлык
                 label: "Показывать в меню приложений"
                 checked: app.menuEntry; onClicked: app.menuEntry = !app.menuEntry
+            }
+            Switch {
+                objectName: "updates"; width: parent.width
+                label: "Проверять обновления"
+                note: "Раз в день спрашивает GitHub, вышла ли новая версия."
+                checked: app.updates; onClicked: app.updates = !app.updates
+            }
+            Item {
+                width: parent.width
+                height: 34
+                Label {
+                    objectName: "updateState"
+                    anchors { left: parent.left; right: ask.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                    wrapMode: Text.WordWrap
+                    color: Theme.soft
+                    text: ({
+                        checking: "Проверяю",
+                        latest: "Lume80 " + app.version + ", новее пока нет",
+                        failed: "GitHub не ответил, попробуй позже"
+                    })[updates.state] ?? (updates.version ? "Вышла Lume80 " + updates.version : "Lume80 " + app.version)
+                }
+                PushButton {
+                    id: ask
+                    objectName: "checkNow"
+                    anchors.right: parent.right
+                    label: updates.version ? "Что нового" : "Проверить"
+                    enabled: updates.state !== "checking"
+                    opacity: enabled ? 1 : 0.5
+                    onClicked: if (updates.version) { settings.close(); news.open() } else updates.check()
+                }
             }
             Rectangle { width: parent.width; height: 1; color: Theme.line }
             Label {
                 width: parent.width
                 wrapMode: Text.WordWrap
-                lineHeight: 1.25
+                lineHeight: 1.2
                 color: Theme.soft
-                text: "Живой свет хранится только в оперативной памяти клавиатуры. Настройки, раскладку и прошивку программа изменить не может. Выключи тумблер или закрой программу, и через пару секунд вернётся обычная подсветка.\n\nПередней полосой управляет сама клавиатура, на схеме видно её настоящее состояние.\n\nНажатия читаются только с WH80 и только ради отклика. Они нигде не сохраняются."
+                font.pixelSize: 13
+                text: "Живой свет хранится только в оперативной памяти клавиатуры. Её настройки, раскладку и прошивку" + (app.firmware ? " " + app.firmware : "") + " программа изменить не может.\n\nПередней полосой управляет сама клавиатура, на схеме видно её настоящее состояние.\n\nНажатия читаются только с WH80 и только ради отклика. Они нигде не сохраняются."
             }
-            Label { text: "Lume80 " + app.version + (app.firmware ? ", прошивка клавиатуры " + app.firmware : ""); color: Theme.soft; font.pixelSize: 13 }
+        }
+    }
+
+    // ------------------------------------------------------------ новая версия
+    Popup {
+        id: news
+        objectName: "news"
+        parent: Overlay.overlay
+        x: win.width - width - win.side
+        y: header.height - 4
+        width: 420
+        padding: 20
+        focus: true
+        background: Rectangle { radius: 12; color: Theme.room; border { width: 1; color: Theme.line } }
+        contentItem: Column {
+            spacing: 14
+            Label {
+                width: parent.width
+                text: updates.state === "done" ? "Lume80 " + updates.version + " установлена" : "Вышла Lume80 " + updates.version
+                font { pixelSize: Theme.title; weight: Font.Medium }
+            }
+            Label {
+                objectName: "newsText"
+                width: parent.width
+                wrapMode: Text.WordWrap
+                maximumLineCount: 14
+                elide: Text.ElideRight
+                lineHeight: 1.2
+                text: updates.state === "done" ? "Перезапусти программу, чтобы она заработала. Настройки сохранятся." : updates.notes
+                visible: text !== ""
+            }
+            Label {
+                objectName: "newsReason"
+                width: parent.width
+                wrapMode: Text.WordWrap
+                color: Theme.soft
+                text: updates.state === "working" ? "Скачиваю обновление" : updates.reason
+                visible: text !== ""
+            }
+            Row {
+                spacing: 8
+                PushButton {
+                    objectName: "installUpdate"
+                    visible: updates.state === "ready" && updates.reason === ""
+                    strong: true
+                    label: "Обновить"
+                    onClicked: updates.install()
+                }
+                PushButton {
+                    objectName: "restart"
+                    visible: updates.state === "done"
+                    strong: true
+                    label: "Перезапустить"
+                    onClicked: updates.restart()
+                }
+                PushButton {
+                    objectName: "releasePage"
+                    visible: updates.state !== "done"
+                    strong: updates.reason !== ""
+                    label: "Страница выпуска"
+                    onClicked: updates.openPage()
+                }
+            }
         }
     }
 

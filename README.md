@@ -108,7 +108,7 @@ Lume80 can send only five commands to the keyboard. Everything else is refused b
 - **Unknown firmware.** Lume80 won't light it, it only reads and tells you so.
 - **Key presses.** Read only from the WH80, only for the key response, and never stored.
 - **Music.** It listens to what plays in your headphones or speakers, not to the microphone. Nothing is recorded.
-- **Network.** It doesn't connect anywhere.
+- **Network.** Once a day it asks GitHub whether a new version is out and sends nothing about you. You can turn this off in the settings. It never updates by itself, only when you press the button.
 
 The protocol is unofficial and NuPhy has not published it. Use at your own risk.
 

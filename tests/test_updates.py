@@ -1,0 +1,121 @@
+"""Обновления: ответ GitHub и установка из учебного репозитория."""
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from lume80 import VERSION
+from lume80.updates import CannotUpdate, Release, check_folder, install, number, read_release
+
+
+def git(folder, *arguments):
+    return subprocess.run(
+        ["git", "-C", str(folder), "-c", "user.name=t", "-c", "user.email=t@example.com", *arguments],
+        check=True, capture_output=True, text=True,
+    ).stdout.strip()
+
+
+class Answer(unittest.TestCase):
+    def read(self, **data):
+        return read_release(json.dumps(data).encode())
+
+    def test_good_release(self):
+        r = self.read(tag_name="v1.20.3", body="### Новое\r\n* быстрее\r\n\r\n---\r\n\r\n### New")
+        self.assertEqual((r.version, r.tag, r.notes), ("1.20.3", "v1.20.3", "Новое\nбыстрее"))
+        self.assertTrue(r.page.startswith("https://github.com/BlackBee777/Lume80/releases/tag/v1.20.3"))
+
+    def test_anything_strange_is_refused(self):
+        for tag in ("1.2.3", "v1.2", "v1.2.3-rc1", "--upload-pack=x", "v1.2.3;rm", "v1.2.3\n", "", None, 5):
+            self.assertIsNone(self.read(tag_name=tag), tag)
+        self.assertIsNone(self.read(tag_name="v1.2.3", prerelease=True))
+        self.assertIsNone(self.read(tag_name="v1.2.3", draft=True))
+        for junk in (b"", b"[]", b"null", b"<html>", b'{"message": "Not Found"}'):
+            self.assertIsNone(read_release(junk))
+
+    def test_numbers_are_compared_as_numbers(self):
+        self.assertGreater(number("0.10.0"), number("0.9.9"))
+        self.assertRegex(VERSION, r"^\d+\.\d+\.\d+$")
+
+
+class Files(unittest.TestCase):
+    def test_release_files_match_the_version(self):
+        root = Path(__file__).resolve().parent.parent
+        if not (root / "packaging").exists():
+            self.skipTest("установленная копия")
+        self.assertIn(f"\npkgver={VERSION}\n", (root / "packaging/PKGBUILD").read_text())
+        notes = (root / f"docs/releases/{VERSION}.md").read_text()
+        shown = read_release(json.dumps({"tag_name": f"v{VERSION}", "body": notes}).encode()).notes
+        self.assertLess(len(shown), 700, "в окне программы текст обрежется")
+        self.assertNotIn("Install", shown)
+
+
+class Install(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.origin, self.copy = Path(d.name) / "origin", Path(d.name) / "my copy"
+        self.origin.mkdir()
+        git(self.origin, "init", "-q", "-b", "main")
+        self.publish("0.1.0")
+        git(d.name, "clone", "-q", str(self.origin), str(self.copy))
+        self.publish("0.2.0")
+        (self.origin / "version").write_text("ещё не выпущено")
+        git(self.origin, "commit", "-qam", "после выпуска")
+
+    def publish(self, version):
+        (self.origin / "version").write_text(version)
+        git(self.origin, "add", "-A")
+        git(self.origin, "commit", "-qm", version)
+        git(self.origin, "tag", f"v{version}")
+
+    def go(self, version="0.2.0"):
+        install(self.copy, Release(version, ""), str(self.origin))
+
+    def test_moves_to_the_release_and_no_further(self):
+        self.go()
+        self.assertEqual((self.copy / "version").read_text(), "0.2.0")
+        self.assertEqual(git(self.copy, "rev-parse", "HEAD"), git(self.origin, "rev-parse", "v0.2.0^{commit}"))
+        self.go()  # второй раз ничего не ломает
+
+    def test_shallow_clone_works_too(self):
+        shallow = self.copy.parent / "shallow"
+        subprocess.run(["git", "clone", "-q", "--depth", "1", "--branch", "v0.1.0", f"file://{self.origin}", shallow],
+                       check=True, capture_output=True)
+        git(shallow, "checkout", "-qb", "main")
+        install(shallow, Release("0.2.0", ""), f"file://{self.origin}")
+        self.assertEqual((shallow / "version").read_text(), "0.2.0")
+
+    def test_own_changes_are_never_touched(self):
+        (self.copy / "version").write_text("моя правка")
+        with self.assertRaisesRegex(CannotUpdate, "правки"):
+            self.go()
+        self.assertEqual((self.copy / "version").read_text(), "моя правка")
+
+    def test_own_commits_are_never_touched(self):
+        (self.copy / "version").write_text("мой коммит")
+        git(self.copy, "commit", "-qam", "мой")
+        with self.assertRaisesRegex(CannotUpdate, "разошлась"):
+            self.go()
+        self.assertEqual((self.copy / "version").read_text(), "мой коммит")
+
+    def test_other_branch_missing_release_and_plain_folder(self):
+        with self.assertRaisesRegex(CannotUpdate, "интернет"):
+            self.go("0.3.0")
+        git(self.copy, "checkout", "-qb", "мои-опыты")
+        with self.assertRaisesRegex(CannotUpdate, "main"):
+            self.go()
+        with tempfile.TemporaryDirectory() as plain, self.assertRaisesRegex(CannotUpdate, "страницы выпуска"):
+            check_folder(Path(plain))
+        inside = self.copy / "sub"
+        inside.mkdir()
+        with self.assertRaisesRegex(CannotUpdate, "страницы выпуска"):
+            check_folder(inside)
+
+
+if __name__ == "__main__":
+    unittest.main()

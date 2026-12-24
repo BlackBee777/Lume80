@@ -299,6 +299,67 @@ class Ui(unittest.TestCase):
         s.wait(200)
         self.check_layout(s, "settings", overlaps=False)
 
+    def offer(self, s, version="9.8.7", notes="Новый фон «Огонь».\n\n---\n\nNew background."):
+        s.backend.updater.request = lambda: s.backend.updater.answer(
+            json.dumps({"tag_name": f"v{version}", "body": notes}).encode() if version else None)
+
+    def test_update_is_offered_and_explained(self):
+        s = self.stand(win_size=(1020, 740))
+        self.offer(s, None)
+        s.click("settingsButton")
+        s.wait(200)
+        s.click("checkNow")
+        self.assertIn("не ответил", s.find("updateState").property("text"))
+        self.offer(s, s.backend.updater.current)
+        s.click("checkNow")
+        self.assertIn("новее пока нет", s.find("updateState").property("text"))
+        self.assertFalse(s.find("updateButton").isVisible())
+        self.offer(s)
+        s.click("checkNow")
+        self.assertTrue(s.find("updateButton").isVisible())
+        self.assertGreater(s.backend.s.checked, 0)
+        shot(s, "update-settings")
+        s.click("checkNow")
+        s.wait(250)
+        self.assertEqual(s.find("newsText").property("text"), "Новый фон «Огонь».")
+        self.check_layout(s, "update", overlaps=False)
+        shot(s, "update-news")
+
+    def test_update_states_in_the_window(self):
+        s = self.stand()
+        self.offer(s)
+        u = s.backend.updater
+        u.check()
+        u._set("ready")
+        s.click("updateButton")
+        s.wait(200)
+        self.assertTrue(s.find("installUpdate").isVisible())
+        u._set("working")
+        self.assertIn("Скачиваю", s.find("newsReason").property("text"))
+        self.assertFalse(s.find("installUpdate").isVisible())
+        u._installed("")
+        s.wait(100)
+        self.assertTrue(s.find("restart").isVisible())
+        shot(s, "update-done")
+        u._installed("Причина")
+        self.assertFalse(s.find("installUpdate").isVisible())
+        self.assertTrue(s.find("releasePage").isVisible())
+
+    def test_nothing_is_asked_when_switched_off(self):
+        s = self.stand()
+        asked = []
+        s.backend.updater.request = lambda: asked.append(1)
+        s.backend.updates = False
+        s.backend.updater.check_daily()
+        self.assertEqual(asked, [])
+        s.backend.updates = True
+        s.backend.s.checked = int(time.time()) - 3600
+        s.backend.updater.check_daily()
+        self.assertEqual(asked, [])
+        s.backend.s.checked = int(time.time()) - 90000
+        s.backend.updater.check_daily()
+        self.assertEqual(asked, [1])
+
     # ------------------------------------------------------------ вёрстка
 
     def visible(self, s):

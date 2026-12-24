@@ -27,7 +27,7 @@ def run(ids):
 sys.path.insert(0, str(HERE))
 start = time.monotonic()
 every = list(names(unittest.defaultTestLoader.discover(str(HERE))))
-core = [n for n in every if n.startswith("test_core") and n not in ALONE]
+core = [n for n in every if not n.startswith("test_ui") and n not in ALONE]
 jobs = [core] + [[n] for n in every if n.startswith("test_ui") and n not in ALONE]
 with ThreadPoolExecutor(min(8, (os.cpu_count() or 2) // 2)) as pool:
     results = list(pool.map(run, jobs))

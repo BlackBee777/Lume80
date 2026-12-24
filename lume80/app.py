@@ -21,6 +21,7 @@ from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 from . import APP_NAME, VERSION, art, layout
 from . import settings as store
 from .engine import Engine
+from .updates import Updates, wait_for_exit
 from .palettes import BY_ID, PALETTES, parse, ramp, to_hex
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -123,6 +124,9 @@ class Backend(QObject):
         if self._pending:
             self._flush()
 
+    def save_later(self) -> None:
+        self._saver.start()
+
     @Slot()
     def save(self) -> None:
         try:
@@ -153,6 +157,7 @@ class Backend(QObject):
     brush = Property(str, *_setting(str, "brush"), notify=changed)
     theme = Property(str, *_setting(str, "theme"), notify=changed)
     case = Property(str, *_setting(str, "case"), notify=changed)
+    updates = Property(bool, *_setting(bool, "updates"), notify=changed)
     tray = Property(bool, *_setting(bool, "tray"), notify=changed)
     palette = Property(str, lambda self: self.s.palette, notify=changed)
     colors = Property(list, lambda self: self.s.colors, notify=changed)
@@ -173,6 +178,10 @@ class Backend(QObject):
         return json.dumps(
             [{"name": k.name, "x": k.x, "y": k.y, "w": k.w} for k in layout.KEYS], ensure_ascii=False
         )
+
+    @Property(bool, constant=True)
+    def packaged(self) -> bool:
+        return str(ROOT).startswith("/usr/")
 
     @Property(str, constant=True)
     def version(self) -> str:
@@ -341,7 +350,9 @@ def build(engine: Engine, config: Path) -> tuple[Backend, QQmlApplicationEngine]
     backend = Backend(engine, config)
     qml = QQmlApplicationEngine()
     qml.addImageProvider("lume", art.Images(backend))
+    backend.updater = Updates(backend, ROOT, parent=backend)
     qml.rootContext().setContextProperty("app", backend)
+    qml.rootContext().setContextProperty("updates", backend.updater)
     qml.load(QUrl.fromLocalFile(QML / "Main.qml"))
     if not qml.rootObjects():
         raise SystemExit("Не удалось загрузить окно")
@@ -352,7 +363,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(prog="lume80", description="Живая подсветка для NuPhy WH80")
     parser.add_argument("--hidden", action="store_true", help="запустить в трее, без окна")
     parser.add_argument("--demo", action="store_true", help="без клавиатуры, с поддельной WH80")
+    parser.add_argument("--after", type=int, default=0, help=argparse.SUPPRESS)  # после обновления
     args = parser.parse_args()
+    if args.after:
+        wait_for_exit(args.after)
 
     QQuickStyle.setStyle("Basic")
     app = QApplication(sys.argv[:1])
@@ -404,6 +418,8 @@ def main() -> int:
     gc.collect()
     gc.freeze()  # всё созданное при запуске живёт до конца, перебирать его снова незачем
     engine.start()
+    if not args.demo:
+        backend.updater.start()
     app.aboutToQuit.connect(backend.save)
     app.aboutToQuit.connect(engine.stop)
     for sig in (signal.SIGINT, signal.SIGTERM):

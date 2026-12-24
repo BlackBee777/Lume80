@@ -34,6 +34,8 @@ class Settings:
     theme: str = "auto"  # окно: auto, light, dark
     case: str = "black"  # клавиатура на схеме: white, black
     tray: bool = True
+    updates: bool = True  # раз в день спрашивать о новой версии
+    checked: int = 0  # когда спрашивали в последний раз
 
     def clean(self) -> "Settings":
         """Всё непонятное заменить значением по умолчанию: файл могли поправить руками."""
