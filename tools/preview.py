@@ -4,12 +4,18 @@
 import base64
 import json
 import re
+import sys
 from pathlib import Path
 
 import markdown
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from lume80 import dotfont
+
+BIG = 3
 OUT = ROOT / "build/preview.html"
 files = {}
 
@@ -39,12 +45,27 @@ def page(name):
     return html
 
 
+def dots(draw, text, y, pitch, color):
+    points, width = dotfont.dots(text)
+    left, r = 640 * BIG - width * pitch / 2, pitch * 0.47
+    for x, row in points:
+        cx, cy = left + (x + 0.5) * pitch, y + (row + 0.5) * pitch
+        draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=color)
+
+
 def social():
+    """Картинка для ссылок 1280x640. GitHub в списках срезает по 75 пикселей сверху и снизу,
+    поэтому всё важное стоит между 80 и 560."""
     hero = Image.open(ROOT / "docs/img/hero-dark.webp")
-    hero.seek(48)
-    frame = hero.convert("RGBA").resize((1085, 620), Image.LANCZOS)
-    card = Image.new("RGBA", (1280, 640), "#1D1E20")
-    card.alpha_composite(frame, ((1280 - 1085) // 2, 14))
+    hero.seek(50)
+    board = hero.convert("RGBA").crop((14, 140, 1246, 694))
+    board = board.resize((round(366 * board.width / board.height), 366), Image.LANCZOS)
+    card = Image.new("RGBA", (1280 * BIG, 640 * BIG), "#1D1E20")  # буквы рисуем крупно и сглаживаем
+    draw = ImageDraw.Draw(card)
+    dots(draw, "LUME80", 88 * BIG, 8.2 * BIG, "#F0F1F2")
+    dots(draw, "LIVE RGB FOR NUPHY WH80", 155 * BIG, 2.7 * BIG, "#A3A6AB")
+    card = card.resize((1280, 640), Image.LANCZOS)
+    card.alpha_composite(board, ((1280 - board.width) // 2, 194))
     card.convert("RGB").save(ROOT / "docs/img/social.png", optimize=True)
 
 
