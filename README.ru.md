@@ -64,32 +64,41 @@
 
 ## Установка
 
-Проверено на Fedora 45 с KDE Plasma (Wayland). На других дистрибутивах должно работать, но я не проверял.
+Скачай пакет для своей системы со [страницы выпуска](https://github.com/BlackBee777/Lume80/releases/latest) и поставь его одной командой:
 
-**1. Поставь зависимости и скачай программу**
+| Система | Команда в папке с файлом |
+|---|---|
+| Fedora | `sudo dnf install ./lume80-*.noarch.rpm` |
+| Debian 13, Ubuntu 26.04 | `sudo apt install ./lume80_*_all.deb` |
+| Arch, CachyOS | `sudo pacman -U lume80-*-any.pkg.tar.zst` |
+
+Подключи WH80 кабелем, поставь переключатель связи в CBL и открой Lume80 из меню приложений. Красный тумблер на схеме зажигает свет.
+
+Каждый пакет ставится и запускается на чистой системе перед выпуском. На настоящей клавиатуре я проверял Fedora 45 с KDE Plasma (Wayland).
+
+Клавиатуры под рукой нет? Посмотри демо: `lume80 --demo`.
+
+<details>
+<summary>Без пакета, из исходного кода</summary>
+<br>
+
+Нужны Python 3.12, PySide6 6.8 и numpy или новее, для фона «Музыка» ещё программа `parec`.
 
 ```bash
-sudo dnf install python3-pyside6 python3-numpy pulseaudio-utils
 git clone https://github.com/BlackBee777/Lume80.git
-```
-
-**2. Разреши доступ к клавиатуре**, это нужно один раз
-
-```bash
-echo 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="19f5", ATTRS{idProduct}=="a011", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-nuphy-wh80.rules
-sudo udevadm control --reload
-```
-
-**3. Подключи WH80 кабелем**, поставь переключатель связи в CBL и запусти
-
-```bash
 cd Lume80
 ./run.py
 ```
 
-Красный тумблер на схеме зажигает свет. Ярлык в меню и запуск вместе с системой включаются в настройках.
+Доступ к клавиатуре нужно разрешить один раз, потом переподключи кабель:
 
-Клавиатуры под рукой нет? Посмотри демо: `./run.py --demo`.
+```bash
+sudo cp packaging/70-lume80.rules /etc/udev/rules.d/
+sudo udevadm control --reload
+```
+
+Такая копия умеет обновляться сама, по кнопке в окне. Ярлык в меню включается в настройках.
+</details>
 
 ## Безопасность
 
@@ -144,7 +153,7 @@ cd Lume80
 <details>
 <summary id="доступ">Пишет «Нет доступа к клавиатуре»</summary>
 <br>
-Повтори шаг 2 из установки и переподключи кабель.
+Переподключи кабель. Если не помогло, поставь правило доступа, как описано в установке из исходного кода.
 </details>
 
 <details>

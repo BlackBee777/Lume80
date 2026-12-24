@@ -66,32 +66,41 @@ Colours: six ready palettes, and you can replace any colour in them.
 
 ## Install
 
-Tested on Fedora 45 with KDE Plasma (Wayland). Other distributions should work, but I haven't tried them.
+Download the package for your system from the [release page](https://github.com/BlackBee777/Lume80/releases/latest) and install it with one command:
 
-**1. Install the dependencies and get Lume80**
+| System | Command in the folder with the file |
+|---|---|
+| Fedora | `sudo dnf install ./lume80-*.noarch.rpm` |
+| Debian 13, Ubuntu 26.04 | `sudo apt install ./lume80_*_all.deb` |
+| Arch, CachyOS | `sudo pacman -U lume80-*-any.pkg.tar.zst` |
+
+Plug the WH80 in with a cable, set the connection switch to CBL and open Lume80 from the application menu. The red switch on the drawing turns the light on.
+
+Every package is installed and started on a clean system before a release. With a real keyboard I have tested Fedora 45 with KDE Plasma (Wayland).
+
+No keyboard at hand? Try the demo: `lume80 --demo`.
+
+<details>
+<summary>Without a package, from source</summary>
+<br>
+
+You need Python 3.12, PySide6 6.8 and numpy or newer, and the `parec` program for the Music background.
 
 ```bash
-sudo dnf install python3-pyside6 python3-numpy pulseaudio-utils
 git clone https://github.com/BlackBee777/Lume80.git
-```
-
-**2. Allow access to the keyboard**, once
-
-```bash
-echo 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="19f5", ATTRS{idProduct}=="a011", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-nuphy-wh80.rules
-sudo udevadm control --reload
-```
-
-**3. Plug the WH80 in with a cable**, set the connection switch to CBL and run
-
-```bash
 cd Lume80
 ./run.py
 ```
 
-The red switch on the drawing turns the light on. A menu entry and start at login are in the settings.
+Allow access to the keyboard once, then plug the cable in again:
 
-No keyboard at hand? Try the demo: `./run.py --demo`.
+```bash
+sudo cp packaging/70-lume80.rules /etc/udev/rules.d/
+sudo udevadm control --reload
+```
+
+This copy can update itself with a button in the window. The menu entry is turned on in the settings.
+</details>
 
 ## Safety
 
@@ -146,7 +155,7 @@ Better not: two programs will fight over one keyboard and the light will flicker
 <details>
 <summary>It says there is no access to the keyboard</summary>
 <br>
-Repeat step 2 of the installation and plug the cable in again.
+Plug the cable in again. If that doesn't help, add the access rule as described in the installation from source.
 </details>
 
 <details>
