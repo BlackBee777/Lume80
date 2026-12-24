@@ -42,20 +42,20 @@
     <screenshot type="default">
       <caption>Backgrounds, key responses and colours</caption>
       <caption xml:lang="ru">Фоны, отклики на нажатия и цвета</caption>
-      <image type="source" width="1800" height="1275">https://raw.githubusercontent.com/BlackBee777/Lume80/v0.2.1/docs/screens/window-en.png</image>
-      <image type="source" width="1800" height="1275" xml:lang="ru">https://raw.githubusercontent.com/BlackBee777/Lume80/v0.2.1/docs/screens/window-ru.png</image>
+      <image type="source" width="1800" height="1275">https://raw.githubusercontent.com/BlackBee777/Lume80/v0.2.2/docs/screens/window-en.png</image>
+      <image type="source" width="1800" height="1275" xml:lang="ru">https://raw.githubusercontent.com/BlackBee777/Lume80/v0.2.2/docs/screens/window-ru.png</image>
     </screenshot>
     <screenshot>
       <caption>Touch typing: the next key is lit</caption>
       <caption xml:lang="ru">Слепая печать: следующая клавиша светится</caption>
-      <image type="source" width="1800" height="1275">https://raw.githubusercontent.com/BlackBee777/Lume80/v0.2.1/docs/screens/training-en.png</image>
-      <image type="source" width="1800" height="1275" xml:lang="ru">https://raw.githubusercontent.com/BlackBee777/Lume80/v0.2.1/docs/screens/training-ru.png</image>
+      <image type="source" width="1800" height="1275">https://raw.githubusercontent.com/BlackBee777/Lume80/v0.2.2/docs/screens/training-en.png</image>
+      <image type="source" width="1800" height="1275" xml:lang="ru">https://raw.githubusercontent.com/BlackBee777/Lume80/v0.2.2/docs/screens/training-ru.png</image>
     </screenshot>
     <screenshot>
       <caption>Light theme and the white keyboard</caption>
       <caption xml:lang="ru">Светлая тема и белая клавиатура</caption>
-      <image type="source" width="1800" height="1275">https://raw.githubusercontent.com/BlackBee777/Lume80/v0.2.1/docs/screens/white-en.png</image>
-      <image type="source" width="1800" height="1275" xml:lang="ru">https://raw.githubusercontent.com/BlackBee777/Lume80/v0.2.1/docs/screens/white-ru.png</image>
+      <image type="source" width="1800" height="1275">https://raw.githubusercontent.com/BlackBee777/Lume80/v0.2.2/docs/screens/white-en.png</image>
+      <image type="source" width="1800" height="1275" xml:lang="ru">https://raw.githubusercontent.com/BlackBee777/Lume80/v0.2.2/docs/screens/white-ru.png</image>
     </screenshot>
   </screenshots>
 
@@ -91,6 +91,17 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.2.2" date="2026-12-24">
+      <url type="details">https://github.com/BlackBee777/Lume80/releases/tag/v0.2.2</url>
+      <description>
+        <ul>
+          <li>Typing training no longer counts correct letters as mistakes when Caps Lock is on</li>
+          <li xml:lang="ru">Тренировка печати больше не считает верные буквы ошибками, если включён Caps Lock</li>
+          <li>When the line is stuck, the hint names the character it is waiting for</li>
+          <li xml:lang="ru">Если строка застряла, подсказка называет знак, которого она ждёт</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.1" date="2026-12-24">
       <url type="details">https://github.com/BlackBee777/Lume80/releases/tag/v0.2.1</url>
       <description>

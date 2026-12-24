@@ -1,6 +1,6 @@
 # Maintainer: BlackBee777 <https://github.com/BlackBee777>
 pkgname=lume80
-pkgver=0.2.1
+pkgver=0.2.2
 pkgrel=1
 pkgdesc="Live RGB lighting for the NuPhy WH80 keyboard"
 arch=(any)
