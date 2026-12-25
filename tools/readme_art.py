@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Картинки для README: python3 tools/readme_art.py [hero|window|tiles|caps]
+"""Картинки для README: python3 tools/readme_art.py [hero-dark|window-ru-dark|train-ru-dark|shot-ru|tiles|caps]
 
 Всё рисует сама программа с поддельной клавиатурой, поэтому снимки всегда совпадают
 с настоящим видом. После правок вида запусти и закоммить docs/img.
@@ -13,15 +13,16 @@ import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 PARTS = ["hero-dark", "hero-light", "window-ru-dark", "window-ru-light", "window-en-dark", "window-en-light",
-         "train-ru-dark", "train-ru-light", "train-en-dark", "train-en-light", "tiles", "caps"]
-SCREEN = "lume80-shots"
+         "train-ru-dark", "train-ru-light", "train-en-dark", "train-en-light", "shot-ru", "shot-en", "tiles", "caps"]
+SCREEN = f"lume80-shots-{os.getpid()}"  # у каждого запуска свой экран
 
-if os.environ.get("WAYLAND_DISPLAY") != SCREEN:  # первый запуск: поднять экран и раздать работу
+if not os.environ.get("WAYLAND_DISPLAY", "").startswith("lume80-shots-"):  # первый запуск: поднять экран и раздать работу
     blank = tempfile.TemporaryDirectory()  # без личных правил окон: они меняют размер снимка
     kwin = subprocess.Popen(
         ["kwin_wayland", "--virtual", "--width", "2600", "--height", "1500", "--no-lockscreen",
@@ -35,9 +36,9 @@ if os.environ.get("WAYLAND_DISPLAY") != SCREEN:  # первый запуск: п
             time.sleep(0.1)
         env = {**os.environ, "WAYLAND_DISPLAY": SCREEN, "QT_QPA_PLATFORM": "wayland", "QT_SCALE_FACTOR": "1.5"}
         parts = sys.argv[1:] or PARTS
-        alone = [p for p in parts if p.startswith(("window", "train"))]  # окну нужен фокус, поэтому по одному
+        alone = [p for p in parts if p.startswith(("window", "train", "shot"))]  # окну нужен фокус, поэтому по одному
         jobs = [subprocess.Popen([sys.executable, __file__, p], env=env) for p in parts if p not in alone]
-        code = max([subprocess.run([sys.executable, __file__, p], env=env, timeout=30).returncode for p in alone] or [0])
+        code = max([subprocess.run([sys.executable, __file__, p], env=env, timeout=100).returncode for p in alone] or [0])
         code = max([code, *(job.wait(110) for job in jobs)])
     finally:
         kwin.terminate()
@@ -169,11 +170,9 @@ def window(language, theme):
     screen(f"{'window' if theme == 'dark' else 'white'}-{language}", image)
 
 
-def train(language, theme):
-    from lume80.trainer import GOOD, Typing, place
-
-    s = Scene()
-    backend, qml = build(s.engine, Path(_home.name) / f"train-{language}-{theme}.json")
+def trainer_window(language, theme, engine):
+    """Окно тренировки человека, который занимается не первый день."""
+    backend, qml = build(engine, Path(_home.name) / f"train-{language}-{theme}.json")
     win = qml.rootObjects()[0]
     backend.language = language
     backend.theme, backend.case = theme, "black" if theme == "dark" else "white"
@@ -181,31 +180,133 @@ def train(language, theme):
     win.resize(1200, 850)
     win.show()
     win.requestActivate()
-    for i, points in enumerate((92, 104, 98, 117, 125, 121, 138, 146, 141, 158, 167, 163, 181, 190, 204)):
+    for points in (92, 104, 98, 117, 125, 121, 138, 146, 141, 158, 167, 163, 181, 190, 204):
         backend.trainer.progress.add("typing", points, points)
     backend.trainer.open("typing")
+    return backend, qml, win
+
+
+def typed_before(stage, until, seconds, slip):
+    """Начало строки, набранное до съёмки, с одной опечаткой."""
+    from lume80.trainer import place
+
+    now = time.monotonic() - seconds
+    for n in range(until):
+        if n == slip:
+            stage.press(layout.INDEX["Q"], "7", now)
+        stage.press(place(stage.text[n], stage.language)[0], stage.text[n], now)
+        now += seconds / until
+    stage.rings, stage.marks = [], []  # набранное разом слилось бы в сплошной свет
+
+
+def rhythm(text, language, slip, instead, rng):
+    """Живые руки: пауза в секундах и знак. Ровный ритм выдаёт робота, поэтому пауза зависит
+    от пальца и места в слове, темп гуляет, а после опечатки человек сбивается."""
+    from lume80.trainer import place
+
+    fingers = [0, 1, 2, 3, 3, 6, 6, 7, 8, 9, 9, 9]
+    hits, drift, before, careful = [], 0.0, None, 0
+    for n, char in enumerate(text):
+        key = layout.KEYS[place(char, language)[0]]
+        row = {2.25: 1.5, 3.25: 1.75, 4.25: 2.25}.get(key.y)
+        finger = None if row is None else fingers[min(11, max(0, round(key.x - row)))]
+        drift = 0.75 * drift + rng.normal(0, 0.07)
+        pause = 0.2 * np.exp(drift + rng.normal(0, 0.13))
+        if n and char == text[n - 1]:
+            pause *= 0.8
+        elif finger is not None and before is not None:
+            pause *= 1.4 if finger == before else 1.08 if (finger < 5) == (before < 5) else 0.86
+        if char == " ":
+            pause *= 0.8
+        elif n and text[n - 1] == " ":  # взгляд уходит на следующее слово, длинное читается дольше
+            length = len(text[n:].split(" ")[0])
+            pause += 0.05 + 0.022 * length + rng.uniform(0, 0.09)
+        if careful:
+            pause, careful = pause * 1.3, careful - 1
+        if n == slip:  # промах по соседней клавише, заметил, нашёл нужную
+            hits += [(pause * 0.8, instead), (0.62, char)]
+            careful = 3
+        else:
+            hits.append((pause, char))
+        before = finger
+    return hits
+
+
+FILMS = {  # текст, с какого места снимаем, опечатка до съёмки, опечатка в кадре и что нажато вместо буквы
+    "en": dict(seed=19, start="today young", early=34, slip="acher", instead="s"),
+    "ru": dict(seed=7, start="скорость светить", early=31, slip="етить", instead="н"),
+}
+
+
+def train(language, theme):
+    """Запись настоящей работы: конец строки, опечатка, итог с новым званием."""
+    from lume80.trainer import BY_CODE, Typing, place
+
+    engine = Engine(connect=lambda: WH80(FakePort()))
+    for w in (engine.presses, engine.audio, engine.cpu):
+        w.start = lambda: None
+    backend, qml, win = trainer_window(language, theme, engine)
+    film, codes = FILMS[language], {i: c + 8 for c, i in BY_CODE.items()}
+    stage = Typing(language, 2, False, seed=film["seed"])
+    start = stage.text.index(film["start"])
+    hits = rhythm(stage.text[start:], language, stage.text.index(film["slip"], start) - start, film["instead"],
+                  np.random.default_rng(4))
+    pace = sum(p for p, _ in hits) / len(hits)
+    backend.trainer._put(stage)
+    engine.start()
+    wait(1500)
+    typed_before(stage, start, start * pace, film["early"])
+    backend.trainer.refresh()
+    wait(700)
+
+    def small(image):
+        return pil(image).convert("RGB").resize((1200, 850), Image.LANCZOS)
+
+    events, at = [], 0.6
+    for pause, char in hits:
+        at += pause
+        events.append((at, char))
+    end, shots, stamps, fps = at + 3.6, [], [], 20
+    with ThreadPoolExecutor(6) as pool:
+        began = time.monotonic()
+        while (now := time.monotonic() - began) < end:
+            while events and events[0][0] <= now:
+                char = events.pop(0)[1]
+                backend.trainer.key(codes[place(char, language)[0]], char, False)
+            if now >= len(stamps) / fps:
+                stamps.append(now)
+                shots.append(pool.submit(small, win.grabWindow()))
+            soon = min(len(stamps) / fps, events[0][0] if events else end)
+            wait(max(1, round((soon - (time.monotonic() - began)) * 1000)))
+        frames = [f.result() for f in shots]
+    engine.stop()
+    print(f"{language} {theme}: {stage.info(0)['speed']} знаков в минуту, точность {stage.accuracy()}%, {backend.trainer.result}")
+    print("самый долгий кадр", round(1000 * max(np.diff(stamps))), "мс")
+    path = OUT / f"train-{language}-{theme}.webp"
+    lengths = [max(1, round(1000 * (b - a))) for a, b in zip(stamps, [*stamps[1:], stamps[-1] + 0.6])]
+    frames[0].save(path, save_all=True, append_images=frames[1:], duration=lengths, loop=0, quality=50, method=4)
+    print(f"{path.name}: кадров {len(frames)}, {sum(lengths) / 1000:.1f} с, {path.stat().st_size // 1024} КБ")
+
+
+def shot(language):
+    """Снимок тренировки для магазинов приложений."""
+    from lume80.trainer import GOOD, Typing
+
+    s = Scene()
+    backend, qml, win = trainer_window(language, "dark", s.engine)
     stage = Typing(language, 2, False, seed=8)
     backend.trainer._put(stage)
     wait(500)
     for _ in range(40):
         s.tick()
-    now = time.monotonic() - 14
-    for n in range(47):  # печатаем часть текста, одна ошибка по дороге
-        if n == 21:
-            stage.press(layout.INDEX["Q"], "7", now)
-        stage.press(place(stage.text[n], language)[0], stage.text[n], now)
-        now += 14 / 47
-    stage.rings, stage.marks = [], []  # набранное разом слилось бы в сплошной свет
+    typed_before(stage, 47, 14, 21)
     backend.trainer.refresh()
     wait(900)
     stage.ring(layout.INDEX["Space"], GOOD, 0.2)
     for _ in range(3):
         s.tick()
     wait(60)
-    image = pil(win.grabWindow())
-    still(f"train-{language}-{theme}", image)
-    if theme == "dark":
-        screen(f"training-{language}", image)
+    screen(f"training-{language}", pil(win.grabWindow()))
 
 
 def dots(rgb, w=540, h=204, frame=(20, 22)):
@@ -300,7 +401,7 @@ def main():
                     for theme in ("dark", "light"):
                         cap(lang, i, theme)
         else:
-            {"hero": hero, "window": window, "train": train}[name.split("-")[0]](*name.split("-")[1:])
+            {"hero": hero, "window": window, "train": train, "shot": shot}[name.split("-")[0]](*name.split("-")[1:])
 
 
 main()

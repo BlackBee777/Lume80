@@ -84,7 +84,7 @@ Typing and the game each have a personal rating with ranks, a best result and a 
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/train-en-dark.webp">
-  <img src="docs/img/train-en-light.webp" width="880" alt="Typing practice in Lume80: the text, your rating and the next key lit">
+  <img src="docs/img/train-en-light.webp" width="880" alt="Typing practice in Lume80: the next key is lit, a typo flashes red, and a new rank arrives at the end">
 </picture>
 </p>
 

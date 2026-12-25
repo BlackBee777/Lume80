@@ -82,7 +82,7 @@
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/train-ru-dark.webp">
-  <img src="docs/img/train-ru-light.webp" width="880" alt="Тренировка печати в Lume80: текст, рейтинг и светящаяся следующая клавиша">
+  <img src="docs/img/train-ru-light.webp" width="880" alt="Тренировка печати в Lume80: следующая клавиша светится, опечатка вспыхивает красным, в конце новое звание">
 </picture>
 </p>
 
