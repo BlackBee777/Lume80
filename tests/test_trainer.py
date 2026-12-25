@@ -15,7 +15,7 @@ from lume80 import layout
 from lume80.effects import Scene
 from lume80.palettes import PALETTES, Ramp
 from lume80.progress import RANKS, Progress, typing_points
-from lume80.trainer import BY_CODE, Catch, KeyTest, Typing, compose, place, without_caps
+from lume80.trainer import BY_CODE, Catch, KeyTest, Typing, caps_lock, compose, place
 
 K = layout.INDEX
 
@@ -93,21 +93,23 @@ class Print(unittest.TestCase):
         t.press(None, t.text[0], 1.1)
         self.assertFalse(t.wrong_layout)
 
-    def test_caps_lock_is_seen_through(self):
+    def test_caps_lock_shows_in_the_letter(self):
         for text, shift, want in (
-            ("с", False, ("с", False)), ("С", True, ("С", False)),  # обычный набор
-            ("С", False, ("с", True)), ("с", True, ("С", True)),  # Caps Lock переворачивает буквы
-            ("Ё", False, ("ё", True)), ("C", False, ("c", True)),
-            ("7", False, ("7", False)), ("?", True, ("?", False)), (" ", True, (" ", False)), ("", False, ("", False)),
+            ("с", False, False), ("С", True, False), ("c", False, False),
+            ("С", False, True), ("с", True, True), ("Ё", False, True), ("C", False, True),
+            ("7", False, None), ("?", True, None), (" ", True, None), ("", False, None), ("\r", False, None),
         ):
-            self.assertEqual(without_caps(text, shift), want, (text, shift))
+            self.assertIs(caps_lock(text, shift), want, (text, shift))
 
-    def test_case_matters_only_where_the_text_has_capitals(self):
-        for level, passed in ((0, 1), (1, 1), (2, 1), (3, 0)):
+    def test_only_the_printed_character_counts(self):
+        for level in range(4):
             t = Typing("ru", level, False, seed=1)
-            t.text = "сильный"
-            t.press(K["C"], "С", 1.0)
-            self.assertEqual((t.pos, t.errors), (passed, 1 - passed), level)
+            t.text = "сИ"
+            t.press(K["C"], "С", 1.0)  # не тот регистр: ошибка на любом уровне
+            self.assertEqual((t.pos, t.errors, t.info(0)["onlyCase"]), (0, 1, True), level)
+            t.press(K["C"], "с", 1.0)
+            t.press(K["B"], "И", 1.0)  # заглавная верна, чем бы её ни набрали
+            self.assertEqual((t.pos, t.errors), (2, 1), level)
 
     def test_a_stuck_line_says_what_it_waits_for(self):
         t = Typing("ru", 2, True, seed=1)

@@ -22,8 +22,8 @@ FocusScope {
 
     function grab() { if (open && !covered) catcher.forceActiveFocus() }
     onCoveredChanged: grab()
-    onOpenChanged: grab()
-    onActiveChanged: grab()
+    onOpenChanged: { trainer.forgetCaps(); grab() }
+    onActiveChanged: { trainer.forgetCaps(); grab() }
     onModeChanged: grab()
 
     Connections {
@@ -42,6 +42,8 @@ FocusScope {
             event.accepted = true;
             if (event.isAutoRepeat)
                 return;
+            if (event.key === Qt.Key_CapsLock)
+                trainer.capsKey();
             if (event.key === Qt.Key_Escape && training.mode !== "keys")
                 return trainer.close();
             if (training.waiting && [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key)) {
@@ -196,6 +198,34 @@ FocusScope {
                 strong: true
                 label: Lang.t("Ещё раз")
                 onClicked: { trainer.again(); training.grab() }
+            }
+        }
+        Rectangle {   // лежит на кромке листа: видно сразу, а текст и кнопки не закрыты
+            id: capsFlag
+            objectName: "capsFlag"
+            readonly property bool shown: training.typing && !training.info.done && trainer.caps
+            anchors.horizontalCenter: sheet.horizontalCenter
+            y: sheet.y - 8
+            width: capsWords.implicitWidth + 26
+            height: 28
+            radius: 7
+            color: Theme.red
+            opacity: shown ? 1 : 0
+            visible: opacity > 0
+            scale: shown ? 1 : 0.6
+            Behavior on opacity { NumberAnimation { duration: 120 } }
+            Behavior on scale { SpringAnimation { spring: 5; damping: 0.26; epsilon: 0.004 } }
+            Row {
+                id: capsWords
+                anchors.centerIn: parent
+                spacing: 9
+                Item {   // замочек
+                    width: 12; height: 14
+                    anchors.verticalCenter: parent.verticalCenter
+                    Rectangle { x: 2; width: 8; height: 10; radius: 4; color: "transparent"; border { width: 2; color: "#FFFFFF" } }
+                    Rectangle { y: 6; width: 12; height: 8; radius: 2; color: "#FFFFFF" }
+                }
+                Label { text: "Caps Lock"; color: "#FFFFFF"; font.weight: Font.Medium }
             }
         }
         Row {
@@ -413,7 +443,7 @@ FocusScope {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         elide: Text.ElideRight
         readonly property string awaited: training.info.awaited ?? ""   // строка застряла на этом знаке
-        readonly property bool urgent: training.info.wrongLayout === true || awaited !== "" || !training.active
+        readonly property bool urgent: training.info.wrongLayout === true || awaited !== "" || capsFlag.shown || !training.active
         color: urgent ? Theme.ink : Theme.soft
         font.weight: urgent ? Font.Medium : Font.Normal
         text: {
@@ -424,10 +454,11 @@ FocusScope {
                 : Lang.t("Enter начинает игру, Esc закрывает тренировку.");
             if (training.info.done) return Lang.t("Enter даёт новый текст, Esc закрывает тренировку.");
             if (training.info.wrongLayout) return trainer.language === "ru" ? Lang.t("Переключи раскладку на русскую.") : Lang.t("Переключи раскладку на английскую.");
+            if (capsFlag.shown) return Lang.t("Выключи Caps Lock: с ним буквы выходят не того регистра.");
             if (awaited === " ") return Lang.t("Строка ждёт пробел и не сдвинется, пока его не нажмёшь.");
             if (awaited !== awaited.toLowerCase()) return Lang.t("Строка ждёт заглавную «%1»: нажми её вместе с Shift.").arg(awaited);
+            if (awaited !== "" && training.info.onlyCase) return Lang.t("Строка ждёт строчную «%1»: нажми её без Shift.").arg(awaited);
             if (awaited !== "") return Lang.t("Строка ждёт «%1» и не сдвинется без этого знака.").arg(awaited);
-            if (training.info.caps) return Lang.t("Включён Caps Lock. Тренировке он не мешает, но в других окнах буквы будут заглавными.");
             return trainer.blind ? Lang.t("Клавиатура погашена, вспыхнет только ошибка. Отсчёт идёт с первой буквы.")
                                  : Lang.t("Следующая клавиша светится, за ней тлеет ещё одна. Отсчёт идёт с первой буквы.");
         }

@@ -55,10 +55,11 @@ def place(char: str, language: str) -> tuple[int, bool] | None:
     return (layout.INDEX[name], char != char.lower()) if name else None
 
 
-def without_caps(text: str, shift: bool) -> tuple[str, bool]:
-    """Какой была бы буква без Caps Lock и включён ли он: это видно по букве и Shift."""
-    plain = text.upper() if shift else text.lower()
-    return (plain, plain != text) if len(text) == len(plain) == 1 else (text, False)
+def caps_lock(text: str, shift: bool) -> bool | None:
+    """Включён ли Caps Lock: с ним регистр буквы не такой, как обещает Shift. None, если по знаку не узнать."""
+    if len(text) != 1 or text.lower() == text.upper():
+        return None
+    return text.isupper() != shift
 
 
 class Stage:
@@ -132,7 +133,8 @@ class Typing(Stage):
         self.pos = self.errors = 0
         self.missed: Counter[str] = Counter()
         self.slips = 0  # промахи подряд на текущем знаке
-        self.wrong_layout = self.caps = False
+        self.wrong_layout = False
+        self.only_case = False  # последний промах был только в регистре буквы
         self.wrong: set[int] = set()
         self.began = self.ended = 0.0
 
@@ -143,8 +145,6 @@ class Typing(Stage):
     def press(self, key: int | None, text: str, now: float) -> None:
         if self.done or len(text) != 1 or not text.isprintable():
             return
-        if self.level < 3:  # заглавных в тексте нет: важна клавиша, а не Shift и Caps Lock
-            text = text.lower()
         want = self.text[self.pos]
         target = place(want, self.language)[0]
         if not self.began:
@@ -167,6 +167,7 @@ class Typing(Stage):
         self.missed[want] += 1
         self.wrong.add(self.pos)
         self.slips += 1
+        self.only_case = text.lower() == want.lower()
         hit = key if key is not None else (place(text, self.language) or (target,))[0]
         self.marks.append([hit, 0.0, BAD])
 
@@ -198,7 +199,7 @@ class Typing(Stage):
     def info(self, now: float) -> dict:
         return {
             "text": self.text, "pos": self.pos, "wrong": sorted(self.wrong), "wrongHere": self.slips > 0,
-            "wrongLayout": self.wrong_layout, "caps": self.caps,
+            "wrongLayout": self.wrong_layout, "onlyCase": self.only_case,
             "awaited": self.text[self.pos] if self.slips >= self.STUCK else "",
             "started": self.began > 0, "done": self.done, "errors": self.errors,
             "speed": self.speed(now), "accuracy": self.accuracy(),
@@ -355,6 +356,7 @@ class Trainer(QObject):
     modeChanged = Signal()  # упражнение и его настройки
     finished = Signal(bool)  # итог готов; True, если это рекорд
     slipped = Signal()  # ошибка: окно вздрагивает
+    capsChanged = Signal()
     _moved = Signal()  # из потока движка
 
     def __init__(self, backend, engine, progress: Progress, parent=None):
@@ -362,6 +364,7 @@ class Trainer(QObject):
         self.backend, self.engine, self.progress = backend, engine, progress
         self.stage: Stage | None = None
         self._mode = ""
+        self._caps: bool | None = None  # None: ещё не знаем
         self.result: dict = {}
         engine.on_stage = self._moved.emit
         self._moved.connect(self._after)
@@ -422,13 +425,30 @@ class Trainer(QObject):
             mistakes = getattr(self.stage, "errors", 0)
             if index is not None:
                 self.engine.depth[index] = 1.0
-            if isinstance(self.stage, Typing) and text.isalpha():
-                text, self.stage.caps = without_caps(text, shift)
             self.stage.press(index, text, time.monotonic())
             slip = getattr(self.stage, "errors", 0) > mistakes
+        known = caps_lock(text, shift)
+        if known is not None:
+            self._set_caps(known)
         if slip:
             self.slipped.emit()
         self._after()
+
+    def _set_caps(self, on: bool | None) -> None:
+        if on != self._caps:
+            self._caps = on
+            self.capsChanged.emit()
+
+    @Slot()
+    def capsKey(self) -> None:
+        """Нажат сам Caps Lock. Пока не было ни одной буквы, неизвестно, включил он или выключил."""
+        if self._caps is not None:
+            self._set_caps(not self._caps)
+
+    @Slot()
+    def forgetCaps(self) -> None:
+        """Окно ушло на задний план: там Caps Lock могли переключить без нас."""
+        self._set_caps(None)
 
     @Slot()
     def refresh(self) -> None:
@@ -468,5 +488,6 @@ class Trainer(QObject):
     language = Property(str, lambda self: self._language, notify=modeChanged)
     level = Property(int, lambda self: self.backend.s.train_level, notify=modeChanged)
     blind = Property(bool, lambda self: self.backend.s.train_blind, notify=modeChanged)
+    caps = Property(bool, lambda self: self._caps is True, notify=capsChanged)
     info = Property("QVariantMap", _info, notify=changed)
     stats = Property("QVariantMap", _stats, notify=changed)

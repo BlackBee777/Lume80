@@ -304,32 +304,75 @@ class Ui(unittest.TestCase):
         self.assertEqual(int(s.engine.shown.max()), 0)  # вслепую клавиатура погашена
         self.assertEqual((s.backend.s.train_language, s.backend.s.train_level, s.backend.s.train_blind), ("en", 0, True))
 
+    def press(self, s, char="", shift=False, key=0):
+        """Нажатие с буквой, какой её прислала бы система: при Caps Lock регистр перевёрнут."""
+        no, yes = Qt.KeyboardModifier.NoModifier, Qt.KeyboardModifier.ShiftModifier
+        QApplication.sendEvent(s.win, QKeyEvent(QEvent.Type.KeyPress, key, yes if shift else no, char))
+
     def test_typing_with_caps_lock(self):
-        s = self.stand(train_language="ru", train_level=3, train_blind=True)
-        t = s.backend.trainer
+        s = self.stand(win_size=(1080, 740), train_language="ru", train_level=2)
+        t, hint, flag = s.backend.trainer, s.find("trainHint"), s.find("capsFlag")
         s.click("trainButton")
         s.wait(250)
-        t.stage.text = "Сильный хороший."
-        # Так приходят нажатия при включённом Caps Lock: с Shift строчная, без него заглавная.
-        press = lambda c, shift: QApplication.sendEvent(s.win, QKeyEvent(
-            QEvent.Type.KeyPress, 0, Qt.KeyboardModifier.ShiftModifier if shift else Qt.KeyboardModifier.NoModifier, c))
-        for c in t.stage.text[:9]:
-            press(c.swapcase(), c.isupper())
-        s.wait(80)
-        self.assertEqual((t.stage.pos, t.stage.errors), (9, 0))
-        self.assertIn("Caps Lock", s.find("trainHint").property("text"))
+        self.assertFalse(flag.isVisible())
+        self.press(s, t.stage.text[0].upper())
+        s.wait(500)
+        self.assertEqual((t.stage.pos, t.stage.errors), (0, 1))
+        self.assertTrue(flag.isVisible())
+        self.assertIn("Выключи Caps Lock", hint.property("text"))
         shot(s, "train-caps")
-        for c in "РШИЙ":  # пропустили букву и печатаем дальше
-            press(c, False)
-        s.wait(80)
-        self.assertEqual((t.stage.pos, t.stage.errors), (9, 4))
-        self.assertIn("«о»", s.find("trainHint").property("text"))
-        shot(s, "train-stuck")
-        t.stage.text, t.stage.pos, t.stage.slips = "Сильный хороший.", 0, 0
-        for c in "СИЛЬ":  # Caps Lock не заменяет Shift: заглавная требует Shift
-            press(c, False)
-        s.wait(80)
-        self.assertIn("заглавную «С»", s.find("trainHint").property("text"))
+        self.check_layout(s, "Caps Lock")
+        # Табличка не закрывает текст, вкладки и скорость.
+        box = lambda item: (s.point(item, 0, 0), s.point(item, 1, 1))
+        a, b = box(flag)
+        for name in ("passage", "train-typing", "train-catch", "train-keys", "liveSpeed"):
+            c, d = box(s.find(name))
+            self.assertTrue(b.y() <= c.y() or d.y() <= a.y() or b.x() <= c.x() or d.x() <= a.x(), name)
+        self.press(s, key=Qt.Key.Key_CapsLock)  # выключили: табличка уходит, не дожидаясь буквы
+        s.wait(500)
+        self.assertFalse(flag.isVisible())
+        self.press(s, t.stage.text[0])
+        self.assertEqual((t.stage.pos, t.stage.errors), (1, 1))
+        self.press(s, key=Qt.Key.Key_CapsLock)
+        s.wait(200)
+        self.assertTrue(flag.isVisible())
+        s.click("train-catch")  # в игре регистр ни при чём
+        s.wait(300)
+        self.assertFalse(flag.isVisible())
+
+    def test_caps_lock_key_before_any_letter_says_nothing(self):
+        s = self.stand(train_language="ru")
+        t = s.backend.trainer
+        s.click("trainButton")
+        s.wait(200)
+        self.press(s, key=Qt.Key.Key_CapsLock)  # был включён или выключен, пока неизвестно
+        self.assertFalse(t.caps)
+        self.press(s, t.stage.text[0])
+        self.press(s, key=Qt.Key.Key_CapsLock)
+        self.assertTrue(t.caps)
+        t.close()
+        s.wait(300)
+        self.assertFalse(t.caps)
+
+    def test_stuck_line_explains_the_case(self):
+        s = self.stand(train_language="ru", train_level=3, train_blind=True)
+        t, hint = s.backend.trainer, s.find("trainHint")
+        s.click("trainButton")
+        s.wait(250)
+        t.stage.text = "Сильный."
+        for typed, shift, words in (("с", False, "заглавную «С»"), ("ф", False, "заглавную «С»")):
+            t.stage.pos = t.stage.slips = 0
+            for _ in range(3):
+                self.press(s, typed, shift)
+            s.wait(80)
+            self.assertIn(words, hint.property("text"))
+        for typed, shift, words in (("И", True, "строчную «и»"), ("ш", False, "ждёт «и»")):
+            t.stage.pos, t.stage.slips = 1, 0
+            for _ in range(3):
+                self.press(s, typed, shift)
+            s.wait(80)
+            self.assertIn(words, hint.property("text"))
+            self.assertFalse(s.find("capsFlag").isVisible())
 
     def test_game_from_start_to_end(self):
         from lume80.trainer import BY_CODE
