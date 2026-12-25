@@ -260,7 +260,7 @@ def train(language, theme):
     wait(700)
 
     def small(image):
-        return pil(image).convert("RGB").resize((1200, 850), Image.LANCZOS)
+        return pil(image).resize((1200, 850), Image.LANCZOS)  # углы окна остаются прозрачными
 
     events, at = [], 0.6
     for pause, char in hits:
@@ -284,7 +284,8 @@ def train(language, theme):
     print("самый долгий кадр", round(1000 * max(np.diff(stamps))), "мс")
     path = OUT / f"train-{language}-{theme}.webp"
     lengths = [max(1, round(1000 * (b - a))) for a, b in zip(stamps, [*stamps[1:], stamps[-1] + 0.6])]
-    frames[0].save(path, save_all=True, append_images=frames[1:], duration=lengths, loop=0, quality=50, method=4)
+    frames[0].save(path, save_all=True, append_images=frames[1:], duration=lengths, loop=0, quality=50, method=4,
+                   alpha_quality=90)
     print(f"{path.name}: кадров {len(frames)}, {sum(lengths) / 1000:.1f} с, {path.stat().st_size // 1024} КБ")
 
 

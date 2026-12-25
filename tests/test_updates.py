@@ -110,6 +110,29 @@ class Store(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
 
+class Page(unittest.TestCase):
+    """Картинки страницы GitHub."""
+
+    def test_rounded_corners_show_the_page_behind(self):
+        # Фон страницы бывает белым, чёрным и серым: залитый угол виден хотя бы на одном из них.
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("нет Pillow")
+        docs = Path(__file__).resolve().parent.parent / "docs"
+        pictures = [*docs.glob("img/*.webp"), *docs.glob("screens/*.png")]
+        if not pictures:
+            self.skipTest("установленная копия")
+        for path in pictures:
+            with Image.open(path) as image:
+                for frame in {0, min(3, getattr(image, "n_frames", 1) - 1)}:
+                    image.seek(frame)
+                    alpha = image.convert("RGBA").getchannel("A")
+                    w, h = alpha.size
+                    corners = [alpha.getpixel(at) for at in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1))]
+                    self.assertLess(max(corners), 40, (path.name, frame, corners))
+
+
 class Install(unittest.TestCase):
     def setUp(self):
         d = tempfile.TemporaryDirectory()
